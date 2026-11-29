@@ -383,10 +383,21 @@ final class UpdateManager {
             int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
             synchronized(DOWNLOAD_OPERATION) {
                 if(!currentDownload(c,token,identity,id)) return;
-                prefs(c).edit().putLong("downloaded",bytes).apply();
                 if(bytes>captured.getLong("byteSize")||bytes>MAX_BYTES) throw new UpdateError(c,R.string.update_server_large);
-                if(status==DownloadManager.STATUS_SUCCESSFUL) setState(c,"verifying",R.string.update_verifying);
-                else if(status==DownloadManager.STATUS_FAILED) throw new UpdateError(c,R.string.update_download_failed);
+                if(status==DownloadManager.STATUS_FAILED) throw new UpdateError(c,R.string.update_download_failed);
+                SharedPreferences preferences = prefs(c);
+                SharedPreferences.Editor progress = preferences.edit().putLong("downloaded", bytes);
+                if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                    updateState(c, progress, "verifying", R.string.update_verifying, "").apply();
+                } else {
+                    int reason = status == DownloadManager.STATUS_PAUSED
+                            ? cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)) : 0;
+                    String key = c.getResources().getResourceEntryName(downloadProgressMessage(status, reason));
+                    if (!key.equals(preferences.getString("messageKey", ""))) {
+                        progress.putString("messageKey", key).putString("messageSuffix", "");
+                    }
+                    progress.apply();
+                }
             }
             if(status==DownloadManager.STATUS_SUCCESSFUL) {
                 verifier.verify(c,target(c),captured);
@@ -397,6 +408,15 @@ final class UpdateManager {
                 if(currentDownload(c,token,identity,id)) {cleanupDownload(c);error(c,error);}
             }
         }
+    }
+    static int downloadProgressMessage(int status, int reason) {
+        if (status != DownloadManager.STATUS_PAUSED) return R.string.update_downloading;
+        return switch (reason) {
+            case DownloadManager.PAUSED_WAITING_FOR_NETWORK -> R.string.update_waiting_network;
+            case DownloadManager.PAUSED_QUEUED_FOR_WIFI -> R.string.update_waiting_wifi;
+            case DownloadManager.PAUSED_WAITING_TO_RETRY -> R.string.update_waiting_retry;
+            default -> R.string.update_download_paused;
+        };
     }
     static void validateApk(Context c, File file) throws Exception {
         validateApk(c,file,metadata(c));
