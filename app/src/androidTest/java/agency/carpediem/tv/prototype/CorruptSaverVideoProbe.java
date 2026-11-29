@@ -29,13 +29,16 @@ final class CorruptSaverVideoProbe {
         Context c=test.getTargetContext();
         require("agency.carpediem.tv.validation.publicpreview".equals(c.getPackageName()),"Disposable validation package only");
         android.content.SharedPreferences prefs=Screensaver.prefs(c);Map<String,?> saved=new HashMap<>(prefs.getAll());
+        android.content.SharedPreferences appearance=MainActivity.preferences(c);
+        Map<String,?> savedAppearance=new HashMap<>(appearance.getAll());
         Field singleton=SaverCache.class.getDeclaredField("instance");singleton.setAccessible(true);
         SaverCache previous; synchronized(SaverCache.class){previous=(SaverCache)singleton.get(null);}
         File root=new File(c.getCacheDir(),"corrupt-video-probe-"+java.util.UUID.randomUUID());require(root.mkdir(),"Fresh private cache root");
         SaverCache fixture=new SaverCache(root,1024*1024,0,()->Long.MAX_VALUE);
         Activity screen=null;Throwable primary=null;
         try {
-            require(prefs.edit().putBoolean("saverOnline",false).putBoolean("animations",false).commit(),"Disable only app-local network/motion");
+            require(prefs.edit().putBoolean("saverOnline",false).commit()
+                    && appearance.edit().putBoolean("animations",false).commit(),"Disable only app-local network/motion");
             synchronized(SaverCache.class){singleton.set(null,fixture);}
             screen=test.startActivitySync(new Intent(c,ScreensaverActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             final Activity saver=screen;
@@ -86,6 +89,7 @@ final class CorruptSaverVideoProbe {
                 synchronized(fixture){Field pins=SaverCache.class.getDeclaredField("pinned");pins.setAccessible(true);require(((Map<?,?>)pins.get(fixture)).isEmpty(),"Fixture pins remain");}
                 synchronized(SaverCache.class){singleton.set(null,previous);}
                 SettingsStructureProbe.restore(prefs,saved);
+                SettingsStructureProbe.restore(appearance,savedAppearance);
                 File[] files=root.listFiles();require(files!=null,"Fixture root unavailable");for(File f:files)require(f.isFile()&&f.delete(),"Fixture file cleanup failed");require(root.delete(),"Fixture root cleanup failed");
             }catch(Exception|Error cleanup){if(primary!=null)primary.addSuppressed(cleanup);else throw cleanup;}
         }

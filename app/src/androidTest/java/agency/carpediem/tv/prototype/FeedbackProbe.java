@@ -175,7 +175,10 @@ final class FeedbackProbe {
                 ViewGroup root=dialog(screen);require(root.getWidth()>0&&root.getWidth()<=1280&&root.getHeight()>0&&root.getHeight()<=720,"Bounded viewport did not apply");
                 result.putInt("feedbackbounded_viewport_width_px",root.getWidth());result.putInt("feedbackbounded_viewport_height_px",root.getHeight());
             });
-            SettingsStructureProbe.main(test,()->require(findText(dialog(screen),screen.getString(R.string.open_issue))!=null,"Issue browser fallback is missing"));
+            SettingsStructureProbe.main(test,()->{
+                require(findText(dialog(screen),screen.getString(R.string.open_issue))!=null,"Issue browser fallback is missing");
+                requireFullyVisible(findText(dialog(screen),screen.getString(R.string.report_problem_hint)),"QR and template selection hint");
+            });
             if(!bounded) SettingsStructureProbe.main(test,()->{
                 requireFullyVisible(findText(dialog(screen),screen.getString(R.string.open_issue)),"initial Open on TV");
                 requireFullyVisible(findText(dialog(screen),screen.getString(R.string.close)),"initial Close");

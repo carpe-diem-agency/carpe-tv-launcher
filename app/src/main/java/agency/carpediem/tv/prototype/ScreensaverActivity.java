@@ -75,7 +75,7 @@ public final class ScreensaverActivity extends Activity {
     private void rebuild() {
         String current=slides.isEmpty()?"":slides.get(index).key;slides.clear();
         for(SaverMedia item:cache.entries()) slides.add(new Slide(item));
-        String selected=Screensaver.prefs(this).getString("wallpaper","alpine");
+        String selected=MainActivity.preferences(this).getString("wallpaper","alpine");
         List<WallpaperCatalog.Entry> offline=WallpaperCatalog.entries(this);
         for(WallpaperCatalog.Entry e:offline) if(e.photo!=0&&e.key.equals(selected)) slides.add(new Slide(e));
         for(WallpaperCatalog.Entry e:offline) if(e.photo!=0&&!e.key.equals(selected)) slides.add(new Slide(e));
@@ -205,7 +205,10 @@ public final class ScreensaverActivity extends Activity {
         if(event.getAction()==KeyEvent.ACTION_UP)finish();return true;
     }
     @Override public boolean dispatchTouchEvent(MotionEvent event) {if(event.getAction()==MotionEvent.ACTION_UP)finish();return true;}
-    private boolean motion() {return Screensaver.prefs(this).getBoolean("animations",true)&&android.animation.ValueAnimator.areAnimatorsEnabled();}
-    private void transition() {overridePendingTransition(motion()?android.R.anim.fade_in:0,motion()?android.R.anim.fade_out:0);}
+    private boolean motion() {return MainActivity.motionEnabled(this);}
+    private void transition() {
+        boolean animate = motion();
+        overridePendingTransition(animate ? android.R.anim.fade_in : 0, animate ? android.R.anim.fade_out : 0);
+    }
     @Override public void finish() {super.finish();transition();}
 }

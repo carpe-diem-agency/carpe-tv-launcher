@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.73
+
+- Keep app labels visible vertically when Android uses larger text.
+- Move favorites down into a shorter row with the remote. Confirm with OK or cancel with Back.
+- Respect the Animations setting in the built-in screensaver. If a bundled photo is selected, show it first among the bundled photos.
+- Show which topic to select if the feedback QR opens the GitHub template list.
+
 ## 0.2.69
 
 - Offer a fresh download when Android rejects the downloaded APK as invalid.

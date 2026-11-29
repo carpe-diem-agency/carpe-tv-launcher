@@ -119,6 +119,28 @@ final class ReorderProbe {
                 key(test, KeyEvent.KEYCODE_DPAD_DOWN);
                 SettingsStructureProbe.main(test, () -> require(initial.getCurrentFocus()!=null&&changed.get(5).equals(initial.getCurrentFocus().getTag()), "Committed move left stale top-row Down link instead of nearest sixth favorite"));
                 result.putString("reorder_short_row_after_commit", "PASS: top-row Down after Move commit reaches nearest sixth tile");
+                stage = "move down into the short row";
+                focus(test, initial, moving);
+                menu(test, initial, R.string.move_app);
+                awaitMove(test, initial, moving);
+                for (int press = 0; press < 2; press++) {
+                    moveKey(test, initial, KeyEvent.KEYCODE_DPAD_DOWN);
+                    SettingsStructureProbe.await(test, () -> rendered(initial).equals(selected)
+                            && focusedOn(initial, moving), "Down must move the fifth favorite to the sixth slot and stop there");
+                    require(order(prefs).equals(changed), "Down changed stored order before confirmation");
+                }
+                key(test, KeyEvent.KEYCODE_BACK);
+                SettingsStructureProbe.await(test, () -> rendered(initial).equals(changed)
+                        && order(prefs).equals(changed) && focusedOn(initial, moving), "Back did not restore the order after moving Down");
+                menu(test, initial, R.string.move_app);
+                awaitMove(test, initial, moving);
+                moveKey(test, initial, KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, KeyEvent.KEYCODE_DPAD_CENTER);
+                SettingsStructureProbe.await(test, () -> rendered(initial).equals(selected)
+                        && order(prefs).equals(selected) && focusedOn(initial, moving), "OK did not save the last-row move");
+                changed.clear();
+                changed.addAll(selected);
+                result.putString("reorder_short_row_in_move", "PASS: Down reaches the nearest short-row slot, stays on the bottom boundary, and supports Back and OK");
             }
             else result.putString("reorder_short_row_after_commit", "INPUT_UNVERIFIED: six actual installed apps unavailable");
             stage = "recreate committed order";

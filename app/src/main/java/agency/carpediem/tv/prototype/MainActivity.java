@@ -2108,7 +2108,8 @@ public final class MainActivity extends Activity {
             boolean newTile = reused == null;
             if (tile.getParent() instanceof android.view.ViewGroup)
                 ((android.view.ViewGroup) tile.getParent()).removeView(tile);
-            LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(0, dp(124), 1);
+            LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
             tileParams.setMargins(dp(5), dp(8), dp(5), dp(8)); row.addView(tile, tileParams);
             ImageView icon = tile.findViewById(R.id.app_icon);
             View artworkFrame = tile.findViewById(R.id.app_artwork);
@@ -2367,10 +2368,13 @@ public final class MainActivity extends Activity {
         return result;
     }
     private static int nextTileDownId(List<View> tiles, int index) {
-        int last = tiles.size() - 1;
-        if (index / 5 == last / 5) return tiles.get(index).getId();
+        return tiles.get(nextTileDownIndex(tiles.size(), index)).getId();
+    }
+    private static int nextTileDownIndex(int count, int index) {
+        int last = count - 1;
+        if (index / 5 == last / 5) return index;
         // A short final row still has a reachable nearest tile.
-        return tiles.get(Math.min(index + 5, last)).getId();
+        return Math.min(index + 5, last);
     }
     private void finishMove(boolean commit) {
         List<String> order=movingOrder;
@@ -2441,8 +2445,9 @@ public final class MainActivity extends Activity {
         List<View> tiles=moveTiles();
         int from=-1;
         for(int i=0;i<tiles.size();i++) if(movingPackage.equals(tiles.get(i).getTag())) from=i;
-        int to=from+delta;
-        if(from<0 || to<0 || to>=tiles.size()) return;
+        if(from<0) return;
+        int to=delta==5 ? nextTileDownIndex(tiles.size(),from) : from+delta;
+        if(to==from || to<0 || to>=tiles.size()) return;
         Map<View,int[]> positions=new LinkedHashMap<>();
         for(View tile:tiles) { int[] xy=new int[2]; tile.getLocationOnScreen(xy); positions.put(tile,xy); tile.animate().cancel(); }
         View selected=tiles.get(from);
@@ -2551,7 +2556,20 @@ public final class MainActivity extends Activity {
         int height = AppActionsLayout.boundedHeight(sheet,width,getResources().getDisplayMetrics().heightPixels);
         dialog.show(); UiSounds.watch(dialog); dialog.getWindow().setLayout(width,height); rows.getChildAt(0).requestFocus();
     }
-    private boolean motionEnabled() { return getPreferences(MODE_PRIVATE).getBoolean("animations", true) && android.animation.ValueAnimator.areAnimatorsEnabled(); }
+    static android.content.SharedPreferences preferences(android.content.Context context) {
+        String activity = MainActivity.class.getName();
+        String prefix = context.getPackageName() + ".";
+        // Activity.getPreferences uses the class name relative to its installed package.
+        String name = activity.startsWith(prefix) ? activity.substring(prefix.length()) : activity;
+        return context.getSharedPreferences(name, MODE_PRIVATE);
+    }
+
+    static boolean motionEnabled(android.content.Context context) {
+        return preferences(context).getBoolean("animations", true)
+                && android.animation.ValueAnimator.areAnimatorsEnabled();
+    }
+
+    private boolean motionEnabled() { return motionEnabled(this); }
     private void showSleepTimer() { new SleepTimerDialog(this, motionEnabled()).show(); }
     private void showSleepNow() {
         // Power is global. Dismiss the previous page before its confirmation appears.
