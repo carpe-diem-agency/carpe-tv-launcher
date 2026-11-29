@@ -40,10 +40,10 @@ Android normally rejects installing an older APK over a newer one.
 
 ## Delivery and test status
 
-The public release build points to GitHub's latest stable release feed. That
-feed will become usable only after the first public stable release. The earlier
-end-to-end test used a temporary trusted LAN server in debug mode; it does not
-prove the future public download path.
+The public build checks GitHub's latest stable release feed. On the Xiaomi
+TV Stick, the public updater found 0.2.67 and downloaded and verified its APK.
+We tested the in-app Android installation prompt and completion separately
+with a disposable test build.
 
 The configured feed can check at most daily when the launcher is visible.
 Automatic downloading is off by default and can be enabled explicitly. Android

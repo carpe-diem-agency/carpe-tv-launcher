@@ -1,6 +1,6 @@
 # Carpe TV — Android TV & Google TV Launcher
 
-**Public APK in preparation.** This source does not yet have a signed public release.
+[**Download Carpe TV**](https://carpe-diem-agency.github.io/carpe-tv-launcher/)
 
 Carpe TV is a lightweight home screen for your TV or streaming stick. Keep favorite
 apps close, search your app library and navigate with a remote. No launcher account required.
@@ -88,7 +88,7 @@ A short [Carpe TV page](https://carpe-diem-agency.github.io/carpe-tv-launcher/)
 can show the project before the APK is ready. The download action appears
 after the first stable release.
 
-1. Once the signed build is published, open the [latest release](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest)
+1. Open the [latest release](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest)
    on the TV and download `carpe-tv.apk`. If the TV has no browser, transfer
    the same file from your phone. Android confirms the APK installation.
 2. Open Carpe TV and check app launching and remote navigation. The first launch offers
@@ -106,13 +106,11 @@ installation in Android. On the first update, allow **Install unknown apps only 
 Carpe TV**, return and select Install again.
 [Illustrated update guide](docs/UPDATING.md).
 
-The update feed is prepared and becomes usable after the first public stable release.
+The updater checks for the latest stable Carpe TV release on GitHub.
 Compatible updates preserve settings; an APK with a different signature cannot update
 the installed app.
 
 ## Apps & background and sleep timer
-
-These features are in the current source; no public APK containing them has been released yet.
 
 - **Xiaomi Analytics:** select the app → Disable analytics → read the warning →
   Continue. Restore it from the same menu. Shizuku system access is required.

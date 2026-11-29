@@ -1,8 +1,6 @@
 # Carpe TV: quick install
 
-**Status:** the source is public, but the stable APK is still being prepared.
-Use these steps after a signed release appears. Check its version and checksum
-on that release page.
+Check the APK version and checksum on its release page.
 
 1. On your TV, open the [latest release](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest)
    and download `carpe-tv.apk`. If there is no browser, transfer the file from your phone.
