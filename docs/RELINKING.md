@@ -21,10 +21,18 @@ not a conclusion that every distribution requirement has been met; the
 
 ## Build and inspect
 
-From a clean checkout of the matching Carpe TV tag, unpack the source archive
-outside the repository and edit the library source there. For a native change,
-the relevant files are under `android/src/main/cpp/spake2-c/` in the unpacked
-tree. Then build its AAR:
+Download `carpe-tv.apk`, `SHA256SUMS` and the SPAKE2 source archive from the
+same release. In that download directory, check the files and extract the library:
+
+```sh
+sha256sum -c SHA256SUMS
+tar -xzf spake2-java-2.2.1-with-submodule.tar.gz
+```
+
+On macOS, use `shasum -a 256 -c SHA256SUMS`. Use a clean checkout of the
+same Carpe TV tag for the application. Edit the extracted library source.
+For a native change, use the files under `android/src/main/cpp/spake2-c/`.
+Then build the library's AAR:
 
 ```sh
 cd /path/to/spake2-java-2.2.1
@@ -41,25 +49,51 @@ cd /path/to/carpe-tv-launcher
 ```
 
 The resulting `app/build/outputs/apk/release/app-release-unsigned.apk` is
-**not installable** until signed. Before signing, compare the four
-`jni/<ABI>/libspake2.so` entries in the AAR with the corresponding
-`lib/<ABI>/libspake2.so` entries in the APK. The source-build workflow performs
-this byte-for-byte check and fails if an ABI is missing or differs. The
-workflow's optional `modified_probe` also verifies that a test source edit
-survives into all four APK libraries. Run
-`python3 scripts/check_release_apk.py app/build/outputs/apk/release/app-release-unsigned.apk`
-to check packaged artwork and license files.
+**not installable** until signed. Verify the packaged libraries and assets:
 
-Sign with your own key using Android's `apksigner`, then run
-`apksigner verify --verbose modified-carpe-tv.apk`. Android requires signed
-APKs; an APK signed with a different key cannot update the official package
-in place. For a side-by-side functional test, build with
-`-PisolatedPreview` too, which adds `.publicpreview` to the application ID.
-For the ordinary application ID, removing an existing differently signed app
-may also remove its settings. Keep the stock Home launcher available while
-testing a modified build.
+```sh
+python3 scripts/verify_spake2_relink.py \
+  /path/to/spake2-java-2.2.1/android/build/outputs/aar/android-release.aar \
+  app/build/outputs/apk/release/app-release-unsigned.apk
+python3 scripts/check_release_apk.py app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+The verifier compares the native binaries for all four ABIs byte for byte.
+The signed-release workflow uses the same verifier after signing. The
+source-build workflow can also check a test-only marker from modified source.
+
+## Sign and install the modified build
+
+On a test device with an unused application ID, build the APK, then sign it
+with your own key. The following commands use the Android SDK Build Tools
+and prompt for passwords locally. Skip key generation if you already have a
+test signing key.
+
+```sh
+keytool -genkeypair -keystore relink-test.jks -alias relink-test -keyalg RSA -keysize 3072 -validity 3650
+build_tools="$ANDROID_HOME/build-tools/36.0.0"
+"$build_tools/apksigner" sign --ks relink-test.jks --ks-key-alias relink-test \
+  --out modified-carpe-tv.apk app/build/outputs/apk/release/app-release-unsigned.apk
+"$build_tools/apksigner" verify --verbose modified-carpe-tv.apk
+"$build_tools/aapt" dump badging modified-carpe-tv.apk | head -n 1
+```
+
+Check the application ID printed by the last command against the installed
+apps on the test device. An APK with your key cannot update an app signed
+with the Carpe TV production key. For a side-by-side test, choose an unused
+application ID in your local copy of `app/build.gradle` and rebuild, sign and
+check the APK again. `-PisolatedPreview` selects the fixed suffix
+`.publicpreview`, which can already be in use.
+
+Install the signed APK on the test device with the Android package
+installer, or with the SDK's `adb install modified-carpe-tv.apk` on a device
+you have authorized for debugging. Launch Carpe TV from the Apps list.
+This test requires no change to the Android Home role.
+
+The bundled [LGPL-3.0](../app/src/main/assets/licenses/SPAKE2-LGPL-3.0.txt)
+covers the SPAKE2 library, including modification and reverse engineering
+to debug those modifications under the license's terms.
 
 The [source record](SPAKE2_SOURCE.md) documents successful clean-runner builds,
 all four library matches, and an isolated signed device test using a modified
-native marker. A production-signed release and final distribution review are
-still pending.
+native marker. The public release checklist records the current status of the distribution review.
