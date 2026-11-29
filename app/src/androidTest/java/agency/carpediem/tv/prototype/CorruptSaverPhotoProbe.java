@@ -35,7 +35,9 @@ final class CorruptSaverPhotoProbe {
         require("agency.carpediem.tv.validation.publicpreview".equals(context.getPackageName()),
                 "Disposable validation package only");
         SharedPreferences prefs = Screensaver.prefs(context);
+        SharedPreferences appearance = MainActivity.preferences(context);
         Map<String, ?> saved = new HashMap<>(prefs.getAll());
+        Map<String, ?> savedAppearance = new HashMap<>(appearance.getAll());
         File root = Files.createTempDirectory(context.getCacheDir().toPath(), "corrupt-photo-").toFile();
         SaverCache fixture = new SaverCache(root, 1024 * 1024, 0, () -> Long.MAX_VALUE);
         Field singleton = field(SaverCache.class, "instance");
@@ -46,7 +48,8 @@ final class CorruptSaverPhotoProbe {
         Activity screen = null;
         Throwable primary = null;
         try {
-            require(prefs.edit().putBoolean("saverOnline", false).putBoolean("animations", false).commit(),
+            require(prefs.edit().putBoolean("saverOnline", false).commit()
+                    && appearance.edit().putBoolean("animations", false).commit(),
                     "Set isolated offline motion preferences");
             SaverMedia media = new SaverMedia("https://images-assets.nasa.gov/probe.png",
                     "Truncated test photo", "Test fixture", "https://example.invalid/source", "Test fixture", "image");
@@ -110,7 +113,7 @@ final class CorruptSaverPhotoProbe {
             result.putString("saver_intact_photo", "PASS: cached JPEG shown at 1280px with credit and retained after Back");
 
             if (android.os.Build.VERSION.SDK_INT >= 29 && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                require(prefs.edit().putBoolean("animations", true).commit(), "Enable isolated photo motion");
+                require(appearance.edit().putBoolean("animations", true).commit(), "Enable isolated photo motion");
                 screen = test.startActivitySync(new Intent(context, ScreensaverActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 verifyInterruptedFade(test, screen, result);
@@ -137,6 +140,7 @@ final class CorruptSaverPhotoProbe {
                     singleton.set(null, previous);
                 }
                 SettingsStructureProbe.restore(prefs, saved);
+                SettingsStructureProbe.restore(appearance, savedAppearance);
                 File[] files = root.listFiles();
                 require(files != null, "Private test directory missing");
                 for (File file : files) Files.delete(file.toPath());

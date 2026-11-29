@@ -33,10 +33,13 @@ final class LauncherFontProbe {
             test.setInTouchMode(false);
             for (String locale : new String[]{"en", "uk"}) {
                 require(language.edit().putString("language", locale).commit(), "Could not set app locale");
-                for (float scale : new float[]{1f, 2f}) verify(test, context, locale, scale);
+                for (float scale : new float[]{1f, 2f}) {
+                    verify(test, context, locale, scale, true);
+                }
+                result.putString("launcherfont_full_" + locale, verify(test, context, locale, 2f, false));
             }
             result.putString("launcherfont",
-                    "PASS: live Home and Apps headers and library search focus at EN/UK scale 1/2, compact app bounds");
+                    "PASS: compact EN/UK headers and search focus at 1/2×; full-window 2× tile labels and last row");
         } finally {
             SettingsStructureProbe.restore(main, savedMain);
             SettingsStructureProbe.restore(language, savedLanguage);
@@ -44,13 +47,14 @@ final class LauncherFontProbe {
         }
     }
 
-    private static void verify(Instrumentation test, Context context, String language, float scale)
+    private static String verify(Instrumentation test, Context context, String language, float scale,
+                                 boolean compact)
             throws Exception {
         MainActivity screen = (MainActivity) test.startActivitySync(new Intent(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 .putExtra("probe_locale", language)
                 .putExtra("probe_font_scale", scale));
-        String configuration = language + "/" + scale;
+        String configuration = language + "/" + scale + (compact ? " compact" : " full window");
         try {
             SettingsStructureProbe.await(test, () -> screen.hasWindowFocus()
                     && screen.findViewById(R.id.home_time) != null, "Home did not open: " + configuration);
@@ -61,15 +65,17 @@ final class LauncherFontProbe {
                             + "/" + screen.getResources().getConfiguration().fontScale);
             ViewGroup content = screen.findViewById(android.R.id.content);
             View shell = content.getChildAt(0);
-            SettingsStructureProbe.main(test, () -> {
-                float density = screen.getResources().getDisplayMetrics().density;
-                ViewGroup.LayoutParams bounds = shell.getLayoutParams();
-                bounds.width = Math.min(content.getWidth(), Math.round(820 * density));
-                bounds.height = Math.min(content.getHeight(), Math.round(400 * density));
-                shell.setLayoutParams(bounds);
-            });
-            SettingsStructureProbe.await(test, () -> shell.getWidth() == shell.getLayoutParams().width
-                    && shell.getHeight() == shell.getLayoutParams().height, "Compact launcher was not laid out");
+            if (compact) {
+                SettingsStructureProbe.main(test, () -> {
+                    float density = screen.getResources().getDisplayMetrics().density;
+                    ViewGroup.LayoutParams bounds = shell.getLayoutParams();
+                    bounds.width = Math.min(content.getWidth(), Math.round(820 * density));
+                    bounds.height = Math.min(content.getHeight(), Math.round(400 * density));
+                    shell.setLayoutParams(bounds);
+                });
+                SettingsStructureProbe.await(test, () -> shell.getWidth() == shell.getLayoutParams().width
+                        && shell.getHeight() == shell.getLayoutParams().height, "Compact launcher was not laid out");
+            }
             SettingsStructureProbe.main(test, () -> {
                 for (int id : new int[]{R.id.home_time, R.id.home_date, R.id.home_greeting, R.id.home_timer}) {
                     assertText(screen, shell, id, configuration);
@@ -109,16 +115,46 @@ final class LauncherFontProbe {
             SettingsStructureProbe.await(test, () -> screen.getCurrentFocus() != null
                     && screen.getCurrentFocus().findViewById(R.id.app_name) != null,
                     "Down did not restore tile focus from search");
+            if (!compact) {
+                return verifyRows(test, screen, shell, configuration);
+            }
+            return configuration;
         } finally {
             SettingsStructureProbe.finish(test, screen);
             SettingsStructureProbe.quiescent(test, screen);
         }
     }
 
+    private static String verifyRows(Instrumentation test, MainActivity screen, View shell, String configuration)
+            throws Exception {
+        ViewGroup grid = screen.findViewById(R.id.apps_grid);
+        int rows = grid.getChildCount();
+        require(rows > 1, "Multiple rows required for the full-window route");
+        for (int row = 0; row < rows; row++) {
+            View tile = screen.getCurrentFocus();
+            require(tile != null && tile.getParent() == grid.getChildAt(row), "Unexpected row: " + configuration);
+            TextView name = tile.findViewById(R.id.app_name);
+            SettingsStructureProbe.await(test, () -> inside(shell, name), "Focused tile label is clipped by the viewport");
+            SettingsStructureProbe.main(test, () -> {
+                Layout layout = name.getLayout();
+                int available = name.getHeight() - name.getCompoundPaddingTop() - name.getCompoundPaddingBottom();
+                require(layout != null && layout.getHeight() <= available + 1, "Focused tile label is clipped: " + configuration
+                        + " layout=" + (layout == null ? 0 : layout.getHeight()) + " available=" + available);
+                require(name.getText().toString().contentEquals(tile.getContentDescription()), "Accessible app name changed");
+                require(tile.findViewById(R.id.focus_outline).getAlpha() == 1f, "Focused tile outline did not appear");
+            });
+            View expected = screen.findViewById(tile.getNextFocusDownId());
+            require(expected != null && (row < rows - 1 ? expected != tile : expected == tile), "Incorrect Down boundary");
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            SettingsStructureProbe.await(test, () -> screen.getCurrentFocus() == expected, "Down lost expected tile focus");
+        }
+        return "PASS: " + shell.getWidth() + "x" + shell.getHeight() + " px, " + rows + " rows, font scale 2";
+    }
+
     private static void assertText(MainActivity screen, View shell, int id, String configuration) {
         TextView text = screen.findViewById(id);
         String label = screen.getResources().getResourceEntryName(id) + " " + configuration;
-        require(text != null && inside(shell, text), "Text outside compact viewport: " + label);
+        require(text != null && inside(shell, text), "Text outside launcher viewport: " + label);
         Layout layout = text.getLayout();
         int space = text.getHeight() - text.getCompoundPaddingTop() - text.getCompoundPaddingBottom();
         require(layout != null && layout.getHeight() <= space + 1,

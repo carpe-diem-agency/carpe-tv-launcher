@@ -41,7 +41,9 @@ final class SaverSourceFailureProbe {
         require(singleton.get(null) == null, "Fresh validation process required for network injection");
         ExecutorService worker = (ExecutorService) field(SaverSync.class, "worker").get(null);
         SharedPreferences prefs = Screensaver.prefs(context);
+        SharedPreferences appearance = MainActivity.preferences(context);
         Map<String, ?> saved = new HashMap<>(prefs.getAll());
+        Map<String, ?> savedAppearance = new HashMap<>(appearance.getAll());
         byte[] photo;
         try (InputStream file = context.getResources().openRawResource(R.drawable.wallpaper_alpine)) {
             photo = file.readAllBytes();
@@ -60,8 +62,8 @@ final class SaverSourceFailureProbe {
         try {
             URL.setURLStreamHandlerFactory(protocol -> "https".equals(protocol) ? source : null);
             Files.write(catalog.toPath(), stale);
-            require(prefs.edit().putBoolean("saverOnline", true).putBoolean("animations", false)
-                    .putString("wallpaper", "alpine").commit(), "Cannot set isolated online preferences");
+            require(prefs.edit().putBoolean("saverOnline", true).commit()
+                    && appearance.edit().putBoolean("animations", false).putString("wallpaper", "alpine").commit(), "Cannot set isolated online preferences");
             synchronized (SaverCache.class) { singleton.set(null, cache); }
             test.setInTouchMode(false);
             screen = open(test);
@@ -123,6 +125,7 @@ final class SaverSourceFailureProbe {
                 drain(worker);
                 synchronized (SaverCache.class) { singleton.set(null, null); }
                 SettingsStructureProbe.restore(prefs, saved);
+                SettingsStructureProbe.restore(appearance, savedAppearance);
                 Files.deleteIfExists(catalog.toPath());
                 Files.deleteIfExists(catalogPart.toPath());
                 File[] files = root.listFiles();

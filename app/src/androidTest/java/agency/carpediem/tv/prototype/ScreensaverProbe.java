@@ -50,9 +50,17 @@ final class ScreensaverProbe {
                 timer.expireAt(SystemClock.uptimeMillis()+120000);
                 require(fired[0]==1,"Exactly one launch at expiry"); timer.stop();
             });
-            Activity home = sessions[0] = test.startActivitySync(new Intent(test.getTargetContext(),MainActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            MainActivity home = (MainActivity) (sessions[0] = test.startActivitySync(new Intent(test.getTargetContext(),MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK)));
             SystemClock.sleep(1500);
+            SettingsStructureProbe.select(test, home, 0);
+            SettingsStructureProbe.main(test, () -> {
+                require(home.getPreferences(0) == MainActivity.preferences(home), "Appearance must use the existing activity preferences");
+                android.widget.Switch animations = home.findViewById(R.id.animations);
+                animations.setChecked(true);
+                animations.setChecked(false);
+                home.findViewById(R.id.wallpaper_aurora).performClick();
+            });
             java.lang.reflect.Field field = MainActivity.class.getDeclaredField("idleTimer"); field.setAccessible(true);
             IdleTimer idle = (IdleTimer) field.get(home);
             boolean[] missing = {false};
@@ -62,6 +70,23 @@ final class ScreensaverProbe {
             SettingsStructureProbe.main(test, () -> idle.expireAt(SystemClock.uptimeMillis()+61000));
             Activity saver = sessions[1] = test.waitForMonitorWithTimeout(monitor,4000); test.removeMonitor(monitor);
             require(saver!=null,"Idle launches built-in saver");
+            java.lang.reflect.Method motion = ScreensaverActivity.class.getDeclaredMethod("motion");
+            motion.setAccessible(true);
+            SettingsStructureProbe.main(test, () -> {
+                require(!(Boolean) motion.invoke(saver), "Screensaver ignored the Appearance switch");
+                java.lang.reflect.Field slides = ScreensaverActivity.class.getDeclaredField("slides");
+                slides.setAccessible(true);
+                for (Object slide : (java.util.List<?>) slides.get(saver)) {
+                    java.lang.reflect.Field key = slide.getClass().getDeclaredField("key");
+                    key.setAccessible(true);
+                    String value = (String) key.get(slide);
+                    if (!value.startsWith("offline:")) continue;
+                    require("offline:aurora".equals(value), "Selected photo must lead the offline slideshow");
+                    return;
+                }
+                throw new AssertionError("No bundled photo in the slideshow");
+            });
+            result.putString("saver_appearance", "PASS: Appearance disables saver transitions and selects the first bundled photo");
             // Explicitly select an offline slide even when the device already has downloaded media.
             SettingsStructureProbe.main(test, ()->{try {
                 java.lang.reflect.Field slides=ScreensaverActivity.class.getDeclaredField("slides"),index=ScreensaverActivity.class.getDeclaredField("index");
@@ -106,7 +131,7 @@ final class ScreensaverProbe {
             SettingsStructureProbe.await(test,()->home.hasWindowFocus()&&home.getCurrentFocus()!=null
                     &&home.getCurrentFocus().getId()==R.id.saver_provider,"Source choice did not restore Settings focus");
             require("builtin".equals(prefs.getString(Screensaver.PROVIDER,"builtin")),"Safe source choice changed provider");
-            checkSettingsChoices(test, (MainActivity) home, prefs, result);
+            checkSettingsChoices(test, home, prefs, result);
             // Losing focus must stop the launcher timer even if another app/dialog is on screen.
             SettingsStructureProbe.main(test, () -> { home.onWindowFocusChanged(false); idle.expireAt(SystemClock.uptimeMillis()+120000); });
             SystemClock.sleep(200);
