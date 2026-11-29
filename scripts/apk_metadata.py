@@ -5,16 +5,19 @@ import re
 import subprocess
 
 
-def find_build_tools(*names):
+def find_build_tools(*names, version=None):
     sdk = os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT')
     if sdk:
+        root = Path(sdk) / 'build-tools'
+        paths = [root / version] if version is not None else root.glob('*')
         candidates = [
-            path for path in (Path(sdk) / 'build-tools').glob('*')
+            path for path in paths
             if all((path / name).is_file() for name in names)
         ]
         if candidates:
             return max(candidates, key=lambda path: tuple(map(int, re.findall(r'\d+', path.name))))
-    raise ValueError(f'Android SDK Build Tools with {" and ".join(names)} are required')
+    requested = f' {version}' if version is not None else ''
+    raise ValueError(f'Android SDK Build Tools{requested} with {" and ".join(names)} are required')
 
 
 def read_apk_metadata(aapt2, apk):

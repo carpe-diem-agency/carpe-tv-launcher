@@ -67,11 +67,12 @@ final class UpdateManager {
     }
     static void setState(Context c,String state,int resource) { setState(c,state,resource,""); }
     static void setState(Context c,String state,int resource,String suffix) {
-        setState(c, prefs(c).edit(), state, resource, suffix);
+        updateState(c, prefs(c).edit(), state, resource, suffix).apply();
     }
-    private static void setState(Context c, SharedPreferences.Editor editor, String state, int resource, String suffix) {
-        editor.putString("state",state).putString("messageKey",c.getResources().getResourceEntryName(resource))
-                .putString("messageSuffix",suffix).putString("message",AppLanguage.text(c,resource)+suffix).putInt("operationPid",android.os.Process.myPid()).putLong("stateAt",System.currentTimeMillis()).apply();
+    private static SharedPreferences.Editor updateState(Context c, SharedPreferences.Editor editor,
+                                                        String state, int resource, String suffix) {
+        return editor.putString("state",state).putString("messageKey",c.getResources().getResourceEntryName(resource))
+                .putString("messageSuffix",suffix).putString("message",AppLanguage.text(c,resource)+suffix).putInt("operationPid",android.os.Process.myPid()).putLong("stateAt",System.currentTimeMillis());
     }
     static String message(Context c,boolean noFeed) {
         String key=prefs(c).getString("messageKey","");
@@ -120,7 +121,7 @@ final class UpdateManager {
                     cleanupDownload(c);
                     SharedPreferences.Editor editor = prefs(c).edit().remove("metadata")
                             .remove("downloadOperation").remove("downloadFile");
-                    setState(c, editor, "idle", R.string.update_current, "");
+                    updateState(c, editor, "idle", R.string.update_current, "").apply();
                 });
                 return;
             }
@@ -468,8 +469,11 @@ final class UpdateManager {
         }
         stores.put(name,values);types.put(name,valueTypes);return values;
     }
+    private static SharedPreferences.Editor removeInstallSession(Context c) {
+        return prefs(c).edit().remove("sessionId").remove("sessionDownloadOperation").remove("sessionDownloadId");
+    }
     private static void clearInstallSession(Context c) {
-        prefs(c).edit().remove("sessionId").remove("sessionDownloadOperation").remove("sessionDownloadId").commit();
+        removeInstallSession(c).commit();
     }
     static boolean installCallback(Context c,int sessionId,int status) {
         synchronized(DOWNLOAD_OPERATION) {
@@ -492,6 +496,15 @@ final class UpdateManager {
                     });
                 }
                 clearInstallSession(c);setState(c,"idle",R.string.update_success);
+            } else if (owns && status == PackageInstaller.STATUS_FAILURE_INVALID) {
+                DOWNLOAD_OPERATION.cancel(() -> {
+                    activeDownloadOperation = null;
+                    activeDownloadToken = null;
+                    // Persist the next action before cleaning up the rejected bytes.
+                    updateState(c, removeInstallSession(c).remove("downloadOperation"),
+                            "available", R.string.update_installer_invalid, "").commit();
+                    cleanupDownload(c);
+                });
             } else {
                 clearInstallSession(c);
                 setState(c,"ready",status==PackageInstaller.STATUS_FAILURE_ABORTED ? R.string.update_install_cancelled : R.string.update_installer_failed);

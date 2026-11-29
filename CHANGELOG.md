@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.69
+
+- Offer a fresh download when Android rejects the downloaded APK as invalid.
+
 ## 0.2.68
 
 - Clear a cached update after the same version is installed from another source.
