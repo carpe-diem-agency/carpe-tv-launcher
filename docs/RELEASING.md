@@ -123,6 +123,24 @@ recovery, device installation and publication remain separate steps.
 
 ## Install page for the public release
 
+The Pages job ends with a read-only HTTP smoke test. It checks the install page,
+public media and a published file under `.well-known/`. It fails if private
+paths or source maps return anything other than HTTP 403 or 404, or if a
+blocked response contains source or configuration markers. The script logs
+status and failure types without logging response bodies.
+
+Run it manually with `python3 scripts/qa/check-production-security.py`.
+For a known independent origin, add `--origin-ip ADDRESS` to repeat the same
+checks with TLS and the original hostname preserved. Set the optional
+repository variable `PAGES_ORIGIN_IP` to use that address in CI.
+GitHub Pages currently provides the public host for this site. No separate
+origin address is configured.
+
+The scheduled run checks the live site daily after the workflow reaches
+the default branch. If the Pages environment permits only `main`, dispatch
+the workflow from `main` after publishing the stable release. A tag-triggered
+run cannot deploy through a branch-only rule. Keep that rule in place.
+
 `docs/index.html` is a Ukrainian/English install page designed for a TV remote
 and a phone. It includes search/social metadata, two reviewed preview screens
 and a short real transition recording. The final release-media review remains
