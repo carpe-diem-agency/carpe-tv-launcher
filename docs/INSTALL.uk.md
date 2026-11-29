@@ -19,9 +19,8 @@
 з тієї самої сторінки на телефон і передай файл на телевізор. Для приймання
 файлу деяким приставкам потрібна окрема програма з Google Play.
 
-Зараз сторінка показує лише попередній перегляд: кнопка завантаження стане активною
-після публічного релізу. [GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases)
-буде запасним джерелом того самого APK.
+Той самий APK і його контрольна сума доступні в
+[GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases).
 
 1. Відкрий завантажений APK на телевізорі. Якщо Android запропонує вибір
    програми, обери **«Програма встановлення пакета»**. На [Android 8+](https://developer.android.com/studio/publish#install-unknown-apps) дозволь встановлення
