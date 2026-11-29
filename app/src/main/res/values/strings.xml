@@ -119,6 +119,10 @@
     <string name="update_download_title_prefix">"Carpe TV · update "</string>
     <string name="update_notification_description">"Installation requires a separate confirmation after download"</string>
     <string name="update_downloading">"Downloading in the background. You can return to your apps."</string>
+    <string name="update_waiting_network">"Waiting for a network connection…"</string>
+    <string name="update_waiting_wifi">"Waiting for Wi-Fi…"</string>
+    <string name="update_waiting_retry">"Waiting to retry the download…"</string>
+    <string name="update_download_paused">"Download paused."</string>
     <string name="update_download_missing">"Download not found. Please check again."</string>
     <string name="update_server_large">"The server is sending an oversized file"</string>
     <string name="update_verifying">"Checking the APK and signing certificate…"</string>

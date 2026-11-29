@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.74
+
+- Explain when an update download is waiting for a connection or a retry, and keep Cancel available while it waits.
+
 ## 0.2.73
 
 - Keep app labels visible vertically when Android uses larger text.

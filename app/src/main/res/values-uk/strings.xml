@@ -119,6 +119,10 @@
     <string name="update_download_title_prefix">"Carpe TV · оновлення "</string>
     <string name="update_notification_description">"Після завантаження встановлення підтверджується окремо"</string>
     <string name="update_downloading">"Завантажуємо у фоні. Можна повернутися до програм."</string>
+    <string name="update_waiting_network">"Очікуємо з’єднання з мережею…"</string>
+    <string name="update_waiting_wifi">"Очікуємо Wi-Fi…"</string>
+    <string name="update_waiting_retry">"Очікуємо повторної спроби…"</string>
+    <string name="update_download_paused">"Завантаження призупинено."</string>
     <string name="update_download_missing">"Завантаження не знайдено. Перевір ще раз."</string>
     <string name="update_server_large">"Сервер передає завеликий файл"</string>
     <string name="update_verifying">"Перевіряємо APK і підпис…"</string>
