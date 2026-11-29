@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.68
+
+- Clear a cached update after the same version is installed from another source.
+
 ## 0.2.67
 
 - Support opening Carpe TV from the Android package installer.

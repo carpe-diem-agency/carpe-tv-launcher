@@ -67,7 +67,10 @@ final class UpdateManager {
     }
     static void setState(Context c,String state,int resource) { setState(c,state,resource,""); }
     static void setState(Context c,String state,int resource,String suffix) {
-        prefs(c).edit().putString("state",state).putString("messageKey",c.getResources().getResourceEntryName(resource))
+        setState(c, prefs(c).edit(), state, resource, suffix);
+    }
+    private static void setState(Context c, SharedPreferences.Editor editor, String state, int resource, String suffix) {
+        editor.putString("state",state).putString("messageKey",c.getResources().getResourceEntryName(resource))
                 .putString("messageSuffix",suffix).putString("message",AppLanguage.text(c,resource)+suffix).putInt("operationPid",android.os.Process.myPid()).putLong("stateAt",System.currentTimeMillis()).apply();
     }
     static String message(Context c,boolean noFeed) {
@@ -94,6 +97,14 @@ final class UpdateManager {
     static void recover(Context context) {
         Context c=context.getApplicationContext(); WORKER.execute(() -> recoverNow(c));
     }
+    private static boolean cachedUpdateAlreadyInstalled(Context c) {
+        try {
+            long candidate = metadata(c).optLong("versionCode", -1);
+            return candidate > 0 && candidate <= BuildConfig.VERSION_CODE;
+        } catch (org.json.JSONException invalidMetadata) {
+            return false;
+        }
+    }
     static void recoverNow(Context c) {
         boolean refresh=false;
         synchronized(DOWNLOAD_OPERATION) {
@@ -102,6 +113,17 @@ final class UpdateManager {
                 return;
             }
             String state=state(c);
+            if ((state.equals("ready") || state.equals("available")) && cachedUpdateAlreadyInstalled(c)) {
+                DOWNLOAD_OPERATION.cancel(() -> {
+                    activeDownloadOperation = null;
+                    activeDownloadToken = null;
+                    cleanupDownload(c);
+                    SharedPreferences.Editor editor = prefs(c).edit().remove("metadata")
+                            .remove("downloadOperation").remove("downloadFile");
+                    setState(c, editor, "idle", R.string.update_current, "");
+                });
+                return;
+            }
             boolean previousProcess=prefs(c).getInt("operationPid",-1)!=android.os.Process.myPid();
             if(previousProcess && (state.equals("checking") || state.equals("preparing"))) {
                 DOWNLOAD_OPERATION.cancel(()->{activeDownloadOperation=null;activeDownloadToken=null;});
@@ -272,7 +294,7 @@ final class UpdateManager {
             finally { BUSY.set(false); }
         });
     }
-    static JSONObject metadata(Context c) throws Exception { return new JSONObject(prefs(c).getString("metadata", "{}")); }
+    static JSONObject metadata(Context c) throws org.json.JSONException { return new JSONObject(prefs(c).getString("metadata", "{}")); }
     static File target(Context c) throws Exception {
         File directory = c.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
         if (directory == null) throw new UpdateError(c,R.string.storage_unavailable);
@@ -486,6 +508,10 @@ final class UpdateManager {
     }
     static void install(Activity activity) {
         if (!"ready".equals(state(activity))) return;
+        if (cachedUpdateAlreadyInstalled(activity)) {
+            recover(activity);
+            return;
+        }
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
             activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName()))); return;
         }

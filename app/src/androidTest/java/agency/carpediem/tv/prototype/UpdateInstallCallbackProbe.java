@@ -19,7 +19,10 @@ import org.json.JSONObject;
 final class UpdateInstallCallbackProbe {
     @SuppressWarnings("deprecation") static void run(Instrumentation t,Bundle result)throws Exception {
         Context base=t.getTargetContext();
-        require("agency.carpediem.tv.validation.publicpreview".equals(base.getPackageName()),"Isolated validation package required");
+        String packageName = base.getPackageName();
+        require("agency.carpediem.tv.validation.publicpreview".equals(packageName)
+                || "agency.carpediem.tv.validation.recovery".equals(packageName),
+                "Isolated validation package required");
         UpdateManager.WORKER.submit(()->{}).get(15,TimeUnit.SECONDS);
         SharedPreferences prefs=UpdateManager.prefs(base);
         Map<String,?> saved=prefs.getAll();
@@ -74,7 +77,28 @@ final class UpdateInstallCallbackProbe {
             require(prefs.edit().putString("sessionDownloadOperation",UUID.randomUUID().toString()).commit(),"Mismatch fixture commit failed");
             callback(t,scoped,oldSession,PackageInstaller.STATUS_SUCCESS);
             require("installing".equals(UpdateManager.state(scoped))&&target.isFile()&&metadata.equals(prefs.getString("metadata",null))&&!prefs.contains("sessionId"),"Mismatched binding callback changed current operation");
-            result.putString("updatecallback","PASS: original stale recovery regression; bound success/failure/abort; legacy terminal/pending; mismatched binding");
+            for (String state : new String[]{"available", "ready"}) {
+                for (int delta : new int[]{-1, 0, 1}) {
+                    String cached = new JSONObject().put("versionCode", BuildConfig.VERSION_CODE + delta).toString();
+                    require(prefs.edit().putString("state", state).putString("metadata", cached)
+                            .putLong("downloadId", -1).putString("downloadOperation", identity)
+                            .putBoolean("autoDownload", true).commit(), "External update fixture commit failed");
+                    write(target);
+                    UpdateManager.recoverNow(scoped);
+                    require(prefs.getBoolean("autoDownload", false), "Recovery changed the user's update preference");
+                    if (delta <= 0) {
+                        require("idle".equals(UpdateManager.state(scoped)) && !target.exists()
+                                && !prefs.contains("metadata") && !prefs.contains("downloadOperation")
+                                && "update_current".equals(prefs.getString("messageKey", null)),
+                                "Installed version retained obsolete update state or APK");
+                    } else {
+                        require(state.equals(UpdateManager.state(scoped)) && target.isFile()
+                                && cached.equals(prefs.getString("metadata", null)),
+                                "Recovery removed a still-newer update");
+                    }
+                }
+            }
+            result.putString("updatecallback","PASS: stale recovery; bound and legacy callbacks; obsolete downloaded state after an external update");
             result.putString("updatecallbackScope","No DM row (downloadId=-1); direct synthetic receiver callbacks; no real broadcast delivery, installer session, APK installation or authenticity claim");
         }catch(Throwable error){failure=error;}
         finally {
