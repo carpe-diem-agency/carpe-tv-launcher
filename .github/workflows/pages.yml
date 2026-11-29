@@ -6,6 +6,8 @@ name: Publish install page
   release:
     types: [published]
   workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
 
 permissions:
   contents: read
@@ -16,7 +18,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ !github.event.repository.private && (github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)) }}
+    if: ${{ !github.event.repository.private && github.event_name != 'schedule' && (github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)) }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -69,9 +71,10 @@ jobs:
             --repository "$GITHUB_REPOSITORY" --tag "$tag"
       - name: Prepare only the public install page
         run: |
-          mkdir -p site/assets
+          mkdir -p site/assets site/.well-known
           cp docs/index.html site/index.html
           cp docs/robots.txt docs/sitemap.xml site/
+          cp docs/.well-known/carpe-tv-pages.txt site/.well-known/
           cp docs/assets/site-ambient.webp site/assets/site-ambient.webp
           cp docs/assets/brand-icon.png site/assets/brand-icon.png
           cp docs/assets/manrope.ttf site/assets/manrope.ttf
@@ -89,6 +92,29 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
+          include-hidden-files: true
       - name: Deploy Pages
         id: deployment
         uses: actions/deploy-pages@v5
+      - name: Check deployed site security
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+          PAGES_ORIGIN_IP: ${{ vars.PAGES_ORIGIN_IP }}
+        run: |
+          args=(--site "$PAGES_URL")
+          if [[ -n "$PAGES_ORIGIN_IP" ]]; then args+=(--origin-ip "$PAGES_ORIGIN_IP"); fi
+          python3 scripts/qa/check-production-security.py "${args[@]}"
+  daily-security:
+    if: ${{ github.event_name == 'schedule' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check production site security
+        env:
+          PAGES_ORIGIN_IP: ${{ vars.PAGES_ORIGIN_IP }}
+        run: |
+          args=()
+          if [[ -n "$PAGES_ORIGIN_IP" ]]; then args+=(--origin-ip "$PAGES_ORIGIN_IP"); fi
+          python3 scripts/qa/check-production-security.py "${args[@]}"
