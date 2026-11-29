@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.67
+
+- Support opening Carpe TV from the Android package installer.
+
 ## 0.2.66
 
 - Prepare the public GitHub update channel.

@@ -34,9 +34,18 @@ manifest = (root/'app/src/main/AndroidManifest.xml').read_text()
 for permission in ('RECORD_AUDIO','CAMERA','ACCESS_FINE_LOCATION','QUERY_ALL_PACKAGES'):
     if 'android.permission.'+permission+'"' in manifest: errors.append('Unexpected baseline permission: '+permission)
 expected_permissions = {'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.SCHEDULE_EXACT_ALARM'}
-actual_permissions = {e.attrib.get('{http://schemas.android.com/apk/res/android}name')
-                      for e in ET.fromstring(manifest).findall('uses-permission')
+android_name = '{http://schemas.android.com/apk/res/android}name'
+manifest_tree = ET.fromstring(manifest)
+actual_permissions = {e.attrib.get(android_name) for e in manifest_tree.findall('uses-permission')
                       if e.attrib.get('{http://schemas.android.com/tools}node') != 'remove'}
+main_filters = manifest_tree.findall("application/activity[@%s='.MainActivity']/intent-filter" % android_name)
+launcher_categories = {'android.intent.category.LAUNCHER', 'android.intent.category.LEANBACK_LAUNCHER'}
+if not any(
+    any(action.get(android_name) == 'android.intent.action.MAIN' for action in intent.findall('action'))
+    and launcher_categories <= {category.get(android_name) for category in intent.findall('category')}
+    for intent in main_filters
+):
+    errors.append('Carpe TV must expose the same activity to the installer and the TV launcher')
 if actual_permissions != expected_permissions: errors.append('Unexpected launcher permission set')
 english = [e.attrib['name'] for e in ET.parse(root/'app/src/main/res/values/strings.xml').getroot().findall('string')]
 ukrainian = [e.attrib['name'] for e in ET.parse(root/'app/src/main/res/values-uk/strings.xml').getroot().findall('string')]
