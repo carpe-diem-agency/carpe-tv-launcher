@@ -57,15 +57,26 @@ class PagesReleaseTest(unittest.TestCase):
         script.write_text(f'#!/usr/bin/env python3\nimport sys\n{code}\n')
         script.chmod(0o755)
 
-    def verify(self, certificate=CERTIFICATE):
+    def verify(self, certificate=CERTIFICATE, *options):
         return subprocess.run([sys.executable, str(SCRIPT), str(self.assets),
                                '--repository', REPOSITORY, '--tag', TAG,
-                               '--expected-cert-sha256', certificate],
+                               '--expected-cert-sha256', certificate, *options],
                               capture_output=True, text=True,
                               env=dict(os.environ, ANDROID_HOME=str(self.assets / 'sdk')))
 
     def test_matching_assets(self):
         result = self.verify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_explicit_build_tools_ignores_a_newer_version(self):
+        newer = self.tools.with_name('37.0.0')
+        newer.mkdir()
+        for name in ('aapt2', 'apksigner'):
+            tool = newer / name
+            tool.write_text('#!/bin/sh\nexit 1\n')
+            tool.chmod(0o755)
+        self.assertNotEqual(self.verify().returncode, 0)
+        result = self.verify(CERTIFICATE, '--build-tools-version', '36.0.0')
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_tampered_apk(self):

@@ -141,6 +141,7 @@
     <string name="update_success">"У вас актуальна версія"</string>
     <string name="update_install_cancelled">"Встановлення скасовано. Поточна версія працює."</string>
     <string name="update_installer_failed">"Android не встановив оновлення. Можна повторити."</string>
+    <string name="update_installer_invalid">"Android відхилив APK. Завантажте оновлення ще раз."</string>
     <string name="home">"Головна"</string>
     <string name="all_apps">"Усі програми"</string>
     <string name="search">"Пошук"</string>

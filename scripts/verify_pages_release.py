@@ -14,6 +14,7 @@ parser.add_argument('assets', type=Path)
 parser.add_argument('--repository', required=True)
 parser.add_argument('--tag', required=True)
 parser.add_argument('--expected-cert-sha256', required=True)
+parser.add_argument('--build-tools-version', choices=['36.0.0'])
 args = parser.parse_args()
 expected_certificate = args.expected_cert_sha256.replace(':', '').lower()
 if not re.fullmatch(r'[0-9a-f]{64}', expected_certificate):
@@ -70,7 +71,7 @@ if not isinstance(data.get('minSdk'), int) or data['minSdk'] < 26:
     parser.error('update.json has an unexpected minSdk')
 
 try:
-    tools = find_build_tools('aapt2', 'apksigner')
+    tools = find_build_tools('aapt2', 'apksigner', version=args.build_tools_version)
 except ValueError as error:
     parser.error(str(error))
 try:
@@ -84,7 +85,9 @@ if signature.returncode != 0:
     parser.error('Release APK signature verification failed')
 certificates = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F:]+)\s*$',
                           signature.stdout, re.MULTILINE)
-if len(certificates) != 1 or certificates[0].replace(':', '').lower() != expected_certificate:
+if len(certificates) != 1:
+    parser.error(f'APK signing certificate differs from the pinned release identity (Build Tools {tools.name} reported {len(certificates)} signer fingerprints)')
+if certificates[0].replace(':', '').lower() != expected_certificate:
     parser.error('APK signing certificate differs from the pinned release identity')
 try:
     identity, debuggable = read_apk_metadata(tools / 'aapt2', apk)

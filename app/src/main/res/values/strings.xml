@@ -141,6 +141,7 @@
     <string name="update_success">"You’re up to date"</string>
     <string name="update_install_cancelled">"Installation canceled. Your current version still works."</string>
     <string name="update_installer_failed">"Android could not install the update. You can try again."</string>
+    <string name="update_installer_invalid">"Android rejected the APK. Download the update again."</string>
     <string name="home">"Home"</string>
     <string name="all_apps">"All apps"</string>
     <string name="search">"Search"</string>

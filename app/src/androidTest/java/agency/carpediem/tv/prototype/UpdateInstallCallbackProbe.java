@@ -54,7 +54,7 @@ final class UpdateInstallCallbackProbe {
             require("downloading".equals(UpdateManager.state(scoped))&&prefs.getLong("downloadId",-1)==ownedId&&identity.equals(prefs.getString("downloadOperation",null))&&metadata.equals(prefs.getString("metadata",null))&&target.isFile()&&target.length()==32,"Stale install success changed new operation state, metadata, target");
             // Same receiver path for a currently bound synthetic session; never create/install a session.
             for(boolean legacy:new boolean[]{false,true}) {
-                for(int status:new int[]{PackageInstaller.STATUS_SUCCESS,PackageInstaller.STATUS_FAILURE,PackageInstaller.STATUS_FAILURE_ABORTED}) {
+                for(int status:new int[]{PackageInstaller.STATUS_SUCCESS,PackageInstaller.STATUS_FAILURE,PackageInstaller.STATUS_FAILURE_ABORTED,PackageInstaller.STATUS_FAILURE_INVALID}) {
                     seedSession(prefs,oldSession,identity,metadata,legacy);
                     write(target);
                     callback(t,scoped,oldSession,status);
@@ -63,6 +63,11 @@ final class UpdateInstallCallbackProbe {
                         require("idle".equals(UpdateManager.state(scoped)),"Current success did not become idle");
                         if(legacy)require(target.isFile()&&metadata.equals(prefs.getString("metadata",null))&&identity.equals(prefs.getString("downloadOperation",null)),"Legacy success deleted unbound artifact");
                         else require(!target.exists()&&!prefs.contains("metadata")&&!prefs.contains("downloadOperation")&&!prefs.contains("downloadId"),"Bound success did not clean current artifact");
+                    } else if (!legacy && status==PackageInstaller.STATUS_FAILURE_INVALID) {
+                        require("available".equals(UpdateManager.state(scoped))&&!target.exists()
+                                &&metadata.equals(prefs.getString("metadata",null))&&!prefs.contains("downloadOperation")
+                                &&!prefs.contains("downloadId"),"Rejected APK was retained or cannot be downloaded again");
+                        require("update_installer_invalid".equals(prefs.getString("messageKey",null)),"Invalid APK message mismatch");
                     } else {
                         require("ready".equals(UpdateManager.state(scoped))&&target.isFile()&&target.length()==32&&metadata.equals(prefs.getString("metadata",null))&&identity.equals(prefs.getString("downloadOperation",null)),"Current failure lost retry artifact");
                         String expected=status==PackageInstaller.STATUS_FAILURE_ABORTED?"update_install_cancelled":"update_installer_failed";
@@ -73,10 +78,14 @@ final class UpdateInstallCallbackProbe {
             seedSession(prefs,oldSession,identity,metadata,true);write(target);
             callback(t,scoped,oldSession,PackageInstaller.STATUS_PENDING_USER_ACTION);
             require("installing".equals(UpdateManager.state(scoped))&&target.isFile()&&prefs.getInt("sessionId",-1)==oldSession,"Legacy pending callback changed active artifact/state");
-            seedSession(prefs,oldSession,identity,metadata,false);
-            require(prefs.edit().putString("sessionDownloadOperation",UUID.randomUUID().toString()).commit(),"Mismatch fixture commit failed");
-            callback(t,scoped,oldSession,PackageInstaller.STATUS_SUCCESS);
-            require("installing".equals(UpdateManager.state(scoped))&&target.isFile()&&metadata.equals(prefs.getString("metadata",null))&&!prefs.contains("sessionId"),"Mismatched binding callback changed current operation");
+            for (int status : new int[]{PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_INVALID}) {
+                seedSession(prefs,oldSession,identity,metadata,false);
+                require(prefs.edit().putString("sessionDownloadOperation",UUID.randomUUID().toString()).commit(),"Mismatch fixture commit failed");
+                callback(t,scoped,oldSession,status);
+                require("installing".equals(UpdateManager.state(scoped))&&target.isFile()
+                        &&metadata.equals(prefs.getString("metadata",null))&&identity.equals(prefs.getString("downloadOperation",null))
+                        &&!prefs.contains("sessionId"),"Mismatched binding callback changed current operation");
+            }
             for (String state : new String[]{"available", "ready"}) {
                 for (int delta : new int[]{-1, 0, 1}) {
                     String cached = new JSONObject().put("versionCode", BuildConfig.VERSION_CODE + delta).toString();
