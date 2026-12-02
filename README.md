@@ -1,6 +1,8 @@
 # Carpe TV — лаунчер для Android TV та Google TV
 
-[**Завантажити Carpe TV**](https://carpe-diem-agency.github.io/carpe-tv-launcher/)
+[**Стабільний реліз v0.2.75**](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/tag/v0.2.75) ·
+[Завантажити APK](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/download/v0.2.75/carpe-tv.apk) ·
+[Інструкція на сайті](https://carpe-diem-agency.github.io/carpe-tv-launcher/)
 
 Carpe TV — легкий домашній екран для телевізора чи приставки. Улюблені програми,
 бібліотека з пошуком і керування пультом. Без обов’язкового акаунта.
@@ -12,7 +14,7 @@ Carpe TV — легкий домашній екран для телевізор�
 
 [Коротка інструкція](docs/QUICKSTART.uk.md)
 
-![Головний екран Carpe TV на Xiaomi TV Stick](docs/assets/home-preview.jpg)
+![Головний екран Carpe TV 0.2.75](docs/assets/home-preview.jpg)
 
 ## Чому Carpe TV
 
