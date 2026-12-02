@@ -21,6 +21,7 @@ PUBLIC = {
     'assets/settings-preview.jpg': b'\xff\xd8\xff',
     'assets/interface-preview.mp4': b'ftyp',
     'assets/faq-install.jpg': b'\xff\xd8\xff',
+    'assets/faq-install-uk.jpg': b'\xff\xd8\xff',
     'assets/faq-home.jpg': b'\xff\xd8\xff',
     'assets/faq-update.jpg': b'\xff\xd8\xff',
     'assets/faq-device.jpg': b'\xff\xd8\xff',
