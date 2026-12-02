@@ -1,0 +1,4 @@
+<resources>
+    <string name="home_key_service_label">Кнопка Home для Carpe TV</string>
+    <string name="home_key_service_description">Натисни Home, щоб відкрити Carpe TV. Утримуй Home, щоб відкрити системну панель. Працює на підтримуваному пульті Xiaomi, поки Carpe TV вибрано домашнім екраном Android. Вимкни службу, щоб повернути звичайну поведінку кнопки.</string>
+</resources>

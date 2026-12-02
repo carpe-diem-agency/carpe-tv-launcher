@@ -1,5 +1,6 @@
 package agency.carpediem.tv.prototype;
 
+import android.app.Activity;
 import android.app.Dialog;
 import android.app.Instrumentation;
 import android.content.Context;
@@ -16,6 +17,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -49,10 +51,14 @@ final class SleepTimerFontProbe {
                     && SleepTimer.remaining(screen) > 0, "Prepare active timer display");
             for (String locale : new String[]{"uk", "en"}) verifyWindow(test, screen, locale, compactHeight, true);
             require(timer.getLong("deadline", 0) == deadline, "Closing the active timer changed its deadline");
+            verifyRecreation(test, screen);
+            require(timer.getLong("deadline", 0) == deadline, "Activity recreation changed the active deadline");
             result.putString("sleep_timer_font",
                     "PASS: real timer access sheet at width 320dp, natural and 200dp height, local font scale 2, English/Ukrainian; full text and visible D-pad Close");
             result.putString("sleep_timer_active_footer",
                     "PASS: seeded active state kept countdown and separate Cancel/Close actions legible and D-pad reachable; Close preserved the deadline");
+            result.putString("sleep_timer_recreation",
+                    "PASS: launcher closed the old timer window and reopened the same control after recreation without changing the deadline");
         } finally {
             SettingsStructureProbe.restore(timer, beforeTimer);
             if (screen != null) {
@@ -60,6 +66,41 @@ final class SleepTimerFontProbe {
                 SettingsStructureProbe.quiescent(test, screen);
             }
             SettingsStructureProbe.restore(prefs, before);
+        }
+    }
+
+    private static void verifyRecreation(Instrumentation test, MainActivity screen) throws Exception {
+        Field field = MainActivity.class.getDeclaredField("sleepTimerDialog");
+        field.setAccessible(true);
+        Dialog[] opened = {null};
+        SettingsStructureProbe.main(test, () -> {
+            View control = screen.findViewById(R.id.home_timer);
+            require(control != null && control.performClick(), "Home timer action did not run");
+            opened[0] = (Dialog) field.get(screen);
+            require(opened[0] != null && opened[0].isShowing(), "Timer action did not show a dialog");
+        });
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(MainActivity.class.getName(), null, false);
+        Activity replacement = null;
+        try {
+            SettingsStructureProbe.main(test, screen::recreate);
+            replacement = monitor.waitForActivityWithTimeout(8000);
+            require(replacement instanceof MainActivity && replacement != screen, "Timer host was not recreated");
+            MainActivity current = (MainActivity) replacement;
+            SettingsStructureProbe.await(test, () -> screen.isDestroyed() && !opened[0].isShowing()
+                    && current.hasWindowFocus() && current.findViewById(R.id.home_timer) != null,
+                    "Recreated launcher left the previous timer window open");
+            SettingsStructureProbe.main(test, () -> {
+                require(current.findViewById(R.id.home_timer).performClick(), "Could not reopen the timer");
+                Dialog reopened = (Dialog) field.get(current);
+                require(reopened != null && reopened != opened[0] && reopened.isShowing(), "New timer window did not open");
+                reopened.dismiss();
+            });
+        } finally {
+            test.removeMonitor(monitor);
+            if (replacement instanceof MainActivity && replacement != screen) {
+                SettingsStructureProbe.finish(test, (MainActivity) replacement);
+                SettingsStructureProbe.quiescent(test, (MainActivity) replacement);
+            }
         }
     }
 

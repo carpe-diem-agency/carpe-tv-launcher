@@ -78,14 +78,20 @@
     <string name="home_picker_help">"This firmware does not provide the standard Home chooser. Check Android Settings → Apps → Default apps. Your current Home app has not been changed."</string>
     <string name="understood">"Got it"</string>
     <string name="home_unknown">"unknown"</string>
-    <string name="home_prefix">"Selected Home: "</string>
+    <string name="home_route_status">"Android Home screen: %1$s"</string>
     <string name="home_remote_check">"Test the remote Home button after selection: some devices still open the stock screen. Keep it enabled until return works."</string>
-    <string name="home_route_conflict">"Android selected Carpe TV, but the system Home resolver points to another app. Test the remote Home button before changing or disabling any launcher."</string>
+    <string name="home_route_conflict">"Carpe TV is selected as the default. Android still sends Home to the app shown above."</string>
     <string name="home_route_conflict_short">"System Home still points to another app. See Device settings."</string>
+    <string name="home_remote_setup">Home button on Xiaomi</string>
+    <string name="home_remote_open_accessibility">Agree and continue</string>
+    <string name="home_remote_revoke">Stop handling Home</string>
+    <string name="home_remote_disclosure">The Carpe TV service receives key events and handles only the Home key on your Xiaomi remote. Press Home to open Carpe TV. Hold Home to open the Android panel. Key handling stays on this TV. The service has no screen access and sends no key data. Continue to Android Accessibility settings to enable the service. You can stop this feature here or in Android settings.</string>
     <string name="welcome_title">Welcome to Carpe TV</string>
     <string name="welcome_message">Explore Carpe TV, then make it your Home screen when you’re ready. You can switch back in Settings.</string>
+    <string name="welcome_message_xiaomi">To use the Home button on your remote, enable it below first. Then return here, choose %1$s as your Home app, and press Home on the remote.</string>
     <string name="welcome_explore">Explore first</string>
     <string name="update_action_failed">"Could not complete this action. Please try again."</string>
+    <string name="update_connection_failed">"Could not reach the update server. Check your connection and try again."</string>
     <string name="update_timeout">"The update server took too long to respond. Check your connection and try again."</string>
     <string name="update_bad_url">"Invalid update URL"</string>
     <string name="update_https">"The update channel requires HTTPS"</string>
@@ -109,6 +115,7 @@
     <string name="update_channel_invalid">"Unsupported update channel"</string>
     <string name="update_current">"You’re up to date"</string>
     <string name="update_available_prefix">"Available version "</string>
+    <string name="update_toolbar_available">Update available</string>
     <string name="storage_unavailable">"Storage is unavailable"</string>
     <string name="update_preparing">"Preparing background download…"</string>
     <string name="update_apk_size">"Invalid APK size"</string>
@@ -120,7 +127,7 @@
     <string name="update_notification_description">"Installation requires a separate confirmation after download"</string>
     <string name="update_downloading">"Downloading in the background. You can return to your apps."</string>
     <string name="update_waiting_network">"Waiting for a network connection…"</string>
-    <string name="update_waiting_wifi">"Waiting for Wi-Fi…"</string>
+    <string name="update_waiting_wifi">"Waiting for an unmetered connection…"</string>
     <string name="update_waiting_retry">"Waiting to retry the download…"</string>
     <string name="update_download_paused">"Download paused."</string>
     <string name="update_download_missing">"Download not found. Please check again."</string>
@@ -236,6 +243,7 @@
     <string name="sleep_cancel">Cancel timer</string>
     <string name="sleep_help">Works while another app is playing.</string>
     <string name="sleep_access">Enable system access to put the device to sleep on a timer.</string>
+    <string name="sleep_access_starting">Shizuku is starting. Try again in a moment.</string>
     <string name="sleep_alarm">Allow alarms and reminders for Carpe TV, then choose a duration again.</string>
     <string name="sleep_failed">Sleep failed. Check system access (Shizuku).</string>
     <string name="sleep_set">Sleep timer set</string>
@@ -262,6 +270,9 @@
 <string name="setup_phone_unavailable">Could not open the local pairing page. Check the TV Wi-Fi connection.</string>
 <string name="setup_pair">1. Pair this TV</string>
 <string name="setup_start">2. Start Shizuku</string>
+<string name="setup_auto_start_on">Start Shizuku on opening Carpe TV · On</string>
+<string name="setup_auto_start_off">Start Shizuku on opening Carpe TV · Off</string>
+<string name="setup_auto_start_help">Pair once and leave Wireless debugging on to start Shizuku when you open Carpe TV.</string>
 <string name="setup_android11">Wireless pairing requires Android 11 or later.</string>
 <string name="setup_open_settings">Open Developer options</string>
 <string name="setup_no_code">No active code. Open pairing again and retry.</string>
@@ -269,7 +280,7 @@
 <string name="setup_pair_first">Pair this TV first.</string>
 <string name="setup_searching">Looking for this TV…</string>
 <string name="setup_no_connection">Enable Wireless debugging in Developer options and retry.</string>
-<string name="setup_started">Starter finished. Checking Shizuku…</string>
+<string name="setup_started">Shizuku is running.</string>
 <string name="setup_start_failed">Could not start. Check that Shizuku is installed and Wireless debugging is on.</string>
 <string name="ui_sounds_enabled">Enable sounds</string>
 <string name="ui_sounds_volume">Volume</string>

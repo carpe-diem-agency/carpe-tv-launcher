@@ -1,18 +1,21 @@
 # Carpe TV — Android TV & Google TV Launcher
 
-[**Download Carpe TV**](https://carpe-diem-agency.github.io/carpe-tv-launcher/)
+[![Releases and APKs](https://img.shields.io/github/v/release/carpe-diem-agency/carpe-tv-launcher?style=flat-square&logo=github&color=1f6feb&label=Releases%20and%20APKs)](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest)
+[![Installation](https://img.shields.io/badge/Installation-334155?style=flat-square)](docs/INSTALL.md)
+[![Updates](https://img.shields.io/badge/Updates-334155?style=flat-square)](docs/UPDATING.md)
+[![Changelog](https://img.shields.io/badge/Changelog-334155?style=flat-square)](CHANGELOG.md)
+
+[**Download APK**](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest/download/carpe-tv.apk) ·
+[Install guide on the website](https://carpe-diem-agency.github.io/carpe-tv-launcher/)
 
 Carpe TV is a lightweight home screen for your TV or streaming stick. Keep favorite
 apps close, search your app library and navigate with a remote. No launcher account required.
 
 **English** · [Українська](README.md)
 
-[Releases & APKs](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases) ·
-[Installation](docs/INSTALL.md) · [Updates](docs/UPDATING.md) · [Changelog](CHANGELOG.md)
-
 [Quick install](docs/QUICKSTART.en.md)
 
-![Carpe TV Home on a Xiaomi TV Stick](docs/assets/home-preview.jpg)
+![Carpe TV 0.2.75 home screen](docs/assets/home-preview.jpg)
 
 ## Why Carpe TV
 

@@ -71,9 +71,21 @@ final class SleepTimerDialog {
         boolean permission=Build.VERSION.SDK_INT<31||activity.getSystemService(AlarmManager.class).canScheduleExactAlarms();
         TextView initial;
         if(!access||!permission){
-            TextView hint=text(viewContext.getString(!access?R.string.sleep_access:R.string.sleep_alarm),14,0xFFB9C9DC);hint.setLineSpacing(dp(2),1f);hint.setPadding(0,dp(15),0,0);panel.addView(hint);
+            int hintText = access ? R.string.sleep_alarm
+                    : ShizukuStartup.isStarting() ? R.string.sleep_access_starting : R.string.sleep_access;
+            TextView hint=text(viewContext.getString(hintText),14,0xFFB9C9DC);hint.setLineSpacing(dp(2),1f);hint.setPadding(0,dp(15),0,0);panel.addView(hint);
             TextView setup=button(viewContext.getString(!access?R.string.sleep_setup:R.string.sleep_permission),true,50,()->{
-                finish();try{if(!access)SystemAccess.request(activity);else activity.startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+activity.getPackageName())));}catch(RuntimeException e){Toast.makeText(activity,R.string.settings_unavailable,Toast.LENGTH_LONG).show();}
+                finish();
+                try {
+                    if (!access) {
+                        SystemAccess.request(activity);
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        activity.startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:" + activity.getPackageName())));
+                    }
+                } catch (RuntimeException e) {
+                    Toast.makeText(activity, R.string.settings_unavailable, Toast.LENGTH_LONG).show();
+                }
             });LinearLayout.LayoutParams setupLayout=new LinearLayout.LayoutParams(-1,-2);setupLayout.topMargin=dp(18);panel.addView(setup,setupLayout);initial=setup;
         }else{
             TextView hint=text(viewContext.getString(R.string.sleep_choose),13,0xFFB9C9DC);hint.setPadding(dp(1),dp(17),0,dp(10));panel.addView(hint);

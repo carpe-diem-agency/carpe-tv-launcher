@@ -66,7 +66,7 @@ if install_page.count('href="' + stable_link + '"') != 2:
     errors.append('Install page must link both languages to the stable release APK')
 if 'cp app/build/outputs/apk/release/app-release.apk dist/' + asset_name not in release_workflow:
     errors.append('Release workflow APK asset differs from the install page')
-if 'dist/' + asset_name + ' dist/SHA256SUMS dist/update.json' not in release_workflow:
+if 'dist/' + asset_name + ' dist/carpe-tv-home.apk dist/SHA256SUMS dist/update.json' not in release_workflow:
     errors.append('Release workflow must attach the APK, checksum and updater metadata')
 pages_workflow = (root/'.github/workflows/pages.yml').read_text()
 for media in ('site-ambient.webp', 'brand-icon.png', 'manrope.ttf', 'OFL-Manrope.txt', 'home-preview.jpg', 'google-tv-home-test-stick.png', 'settings-preview.jpg', 'interface-preview.mp4'):
@@ -76,9 +76,13 @@ for media in ('site-ambient.webp', 'brand-icon.png', 'manrope.ttf', 'OFL-Manrope
         errors.append('Pages workflow does not publish preview: '+media)
 if 'cp docs/robots.txt docs/sitemap.xml site/' not in pages_workflow:
     errors.append('Pages workflow is missing discovery files')
-if '<html lang="uk" data-release-ready="false">' not in install_page or '"downloadUrl"' in install_page:
+if '<html lang="uk" data-release-ready="false" data-home-ready="false">' not in install_page or '"downloadUrl"' in install_page:
     errors.append('Source install page must default to preview without download metadata')
-if 'python3 scripts/prepare_pages_release.py site/index.html' not in pages_workflow:
+if ('python3 scripts/prepare_pages_release.py "${args[@]}"' not in pages_workflow
+        or 'args=(site/index.html "$RUNNER_TEMP/pages-release/update.json")' not in pages_workflow
+        or 'args+=("$RUNNER_TEMP/pages-release/carpe-tv-home.apk")' not in pages_workflow
+        or 'scripts/verify_pages_release.py' not in pages_workflow
+        or pages_workflow.index('scripts/verify_pages_release.py') > pages_workflow.index('scripts/prepare_pages_release.py')):
     errors.append('Pages workflow must enable the APK action only after release verification')
 if 'carpe-diem-agency.github.io/carpe-tv-launcher/' not in install_page:
     errors.append('Install page canonical URL differs from the new repository')

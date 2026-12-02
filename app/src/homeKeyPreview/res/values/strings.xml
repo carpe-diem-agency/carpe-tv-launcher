@@ -1,0 +1,4 @@
+<resources>
+    <string name="home_key_service_label">Carpe TV Home button</string>
+    <string name="home_key_service_description">Press Home to open Carpe TV. Hold Home to open the system panel. Works on the supported Xiaomi remote while Carpe TV holds the Android Home role. Turn off this service to restore normal button behavior.</string>
+</resources>

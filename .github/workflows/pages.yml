@@ -50,6 +50,8 @@ jobs:
       actions: read
       pages: write
       id-token: write
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Check whether a stable APK already exists
         id: stable
@@ -82,7 +84,7 @@ jobs:
           test -z "$REQUESTED_TAG" || test "$tag" = "$REQUESTED_TAG"
           mkdir -p "$RUNNER_TEMP/pages-release"
           gh release download "$tag" --dir "$RUNNER_TEMP/pages-release" \
-            --pattern 'carpe-tv.apk' --pattern 'SHA256SUMS' \
+            --pattern 'carpe-tv.apk' --pattern 'carpe-tv-home.apk' --pattern 'SHA256SUMS' \
             --pattern 'update.json' --pattern 'spake2-java-2.2.1-with-submodule.tar.gz'
           python3 scripts/verify_pages_release.py "$RUNNER_TEMP/pages-release" \
             --repository "$GITHUB_REPOSITORY" --tag "$tag" \
@@ -101,19 +103,52 @@ jobs:
           cp docs/assets/google-tv-home-test-stick.png site/assets/google-tv-home-test-stick.png
           cp docs/assets/settings-preview.jpg site/assets/settings-preview.jpg
           cp docs/assets/interface-preview.mp4 site/assets/interface-preview.mp4
+          for image in faq-install faq-install-uk faq-home faq-update faq-device; do
+            cp "docs/assets/$image.jpg" "site/assets/$image.jpg"
+          done
       - name: Enable download after stable release verification
         if: ${{ inputs.release_tag != '' || steps.stable.outputs.ready == 'true' }}
-        run: python3 scripts/prepare_pages_release.py site/index.html "$RUNNER_TEMP/pages-release/update.json"
+        run: |
+          args=(site/index.html "$RUNNER_TEMP/pages-release/update.json")
+          if [[ -f "$RUNNER_TEMP/pages-release/carpe-tv-home.apk" ]]; then
+            args+=("$RUNNER_TEMP/pages-release/carpe-tv-home.apk")
+          fi
+          python3 scripts/prepare_pages_release.py "${args[@]}"
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Upload Pages artifact
+        id: pages_artifact
         uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
           path: site
           include-hidden-files: true
+      - name: Wait for Pages artifact metadata
+        timeout-minutes: 2
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.pages_artifact.outputs.artifact_id }}
+        run: |
+          if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+            echo "Pages upload did not return an artifact ID." >&2
+            exit 1
+          fi
+          for attempt in {1..10}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$PAGES_ARTIFACT_NAME" \
+                | jq -e --arg id "$ARTIFACT_ID" --arg name "$PAGES_ARTIFACT_NAME" \
+                    'any(.artifacts[]?; (.id | tostring) == $id and .name == $name and .expired == false)' >/dev/null; then
+              exit 0
+            fi
+            if [[ "$attempt" != 10 ]]; then sleep 5; fi
+          done
+          echo "Uploaded Pages artifact did not become visible to the Actions API." >&2
+          exit 1
       - name: Deploy Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
       - name: Check deployed site security
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}

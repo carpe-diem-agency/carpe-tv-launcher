@@ -75,10 +75,18 @@ Mac is not an independent backup. Until this check succeeds, keep the release wo
 draft preparation and do not publish a stable APK.
 
 The manual Release workflow rebuilds SPAKE2 from the distributed source
-archive, packages that AAR, then runs lint on the release variant and checks all
-four native libraries, the signature and artwork in the signed APK. Before
-creating the **draft** pre-release, it runs the same bundle check as the install
-page against the APK, the SPAKE2 source bundle, SHA256SUMS and update.json.
+archive, packages that AAR, then runs lint on both release variants and checks
+their native libraries, signatures and artwork. Before creating the **draft**
+pre-release, it verifies both APKs, the SPAKE2 source bundle, SHA256SUMS and
+update.json.
+
+- `carpe-tv.apk` uses `agency.carpediem.tv` and the existing public update feed.
+- `carpe-tv-home.apk` uses `agency.carpediem.tv.home` and the same release
+  certificate. Install and update it manually via Wi-Fi ADB. It has the opt-in
+  Xiaomi Home service. `update.json` continues to refer to the regular APK.
+- The owner's earlier local `.playhome` installation has its own package and
+  signing certificate. It can coexist with both release APKs.
+
 Reviewers should check the resulting APK on real Android TV
 devices and approve publication only after the [publication checklist](PUBLICATION.md)
 is complete. Its tag must exactly equal `v` plus the APK's `versionName`.
@@ -158,9 +166,11 @@ media, `robots.txt` and `sitemap.xml`. Pages is enabled from GitHub Actions at
 exists, it publishes a source preview without a download action. A stable
 release containing `carpe-tv.apk`, `SHA256SUMS`, `update.json` and the SPAKE2
 source archive changes the page to installation mode only after Pages downloads
-them and checks both file hashes, the APK signature, and the update metadata
+them and checks file hashes, the APK signature, and the update metadata
 against the APK's embedded application ID, version, and minimum Android SDK.
-The APK must have debugging disabled. The release workflow separately
+The Xiaomi download appears only when the release also includes a verified
+`carpe-tv-home.apk` with the same version and signer. Both APKs must have
+debugging disabled. The release workflow separately
 checks the certificate fingerprint against the repository Actions variable.
 The displayed version and download URL stay aligned if GitHub later assigns
 `latest` to a different tag.
