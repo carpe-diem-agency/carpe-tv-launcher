@@ -93,13 +93,11 @@
     .download:hover, .download:focus-visible { transform: translateY(-3px); box-shadow: 0 25px 50px rgba(4, 11, 23, .38), inset 0 1px rgba(255,255,255,.9); }
     .download svg { flex: none; width: 29px; height: 29px; }
     .download-version { font-size: .62em; font-weight: 650; opacity: .72; white-space: nowrap; }
-    .download:disabled { cursor: not-allowed; opacity: .58; box-shadow: none; }
-    .download:disabled:hover { transform: none; box-shadow: none; }
     .github-link { display: inline-grid; place-items: center; flex: none; width: 84px; min-height: 84px; border: 1px solid var(--edge); border-radius: 23px; color: var(--ink); background: rgba(14, 27, 49, .72); text-decoration: none; box-shadow: 0 16px 32px rgba(4, 11, 23, .25); transition: background .18s ease, transform .18s ease, box-shadow .18s ease; }
     .github-link svg { width: 34px; height: 34px; fill: currentColor; }
     .github-link:hover, .github-link:focus-visible { outline: 2px solid rgba(219, 234, 255, .8); outline-offset: 3px; background: rgba(42, 68, 105, .88); transform: scale(1.04); box-shadow: 0 0 0 6px rgba(118, 177, 250, .15), 0 18px 36px rgba(4, 11, 23, .32); }
     .secondary { color: var(--ink); font-size: clamp(17px, 1.4vw, 22px); font-weight: 600; text-decoration-thickness: 1px; text-underline-offset: 5px; }
-    .preview-notice { max-width: 37ch; color: var(--muted); font-size: clamp(16px, 1.2vw, 19px); font-weight: 500; line-height: 1.4; }
+    .build-label { display: inline-flex; align-items: center; padding: 0 0.75rem 0 0; font-weight: 700; }
     [data-release-ready="false"] .release-only, [data-release-ready="true"] .preview-only { display: none !important; }
     [data-home-ready="false"] .home-only { display: none !important; }
     .home-install { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--edge); }
@@ -251,13 +249,13 @@
         <p class="lead">Легкий домашній екран для Android TV. Програми під рукою, керування з пульта.</p>
         <div class="actions">
           <div class="primary-actions">
-          <a class="download release-only" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest/download/carpe-tv.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 18v2h16v-2"/></svg> Завантажити APK <span class="download-version" data-release-version>v0.2.65</span></a>
-          <button class="download preview-only" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 18v2h16v-2"/></svg> Завантажити APK <span class="download-version">У розробці</span></button>
+          <a class="download release-only" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest/download/carpe-tv.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 18v2h16v-2"/></svg> Завантажити APK <span class="download-version" data-release-version>v0.2.75</span></a>
+          <span class="build-label preview-only">Білд 0.2.75 (82)</span>
           <a class="github-link" href="https://github.com/carpe-diem-agency/carpe-tv-launcher" aria-label="Carpe TV на GitHub" title="Carpe TV на GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56v-2.2c-3.21.7-3.89-1.36-3.89-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.16 1.18a10.98 10.98 0 0 1 5.75 0c2.19-1.49 3.15-1.18 3.15-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.77 1.05.77 2.12v3.15c0 .31.21.68.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg></a>
           </div>
           <a class="secondary release-only" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest">Усі файли релізу</a>
           <a class="secondary release-only" href="#faq-uk">Щось не працює?</a>
-          <p class="preview-notice preview-only"><strong>Тестова збірка 0.2.65.</strong> Локальна перевірка на Xiaomi TV Stick. Публічного APK поки немає.</p>
+          <a class="secondary preview-only" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases">Публічні версії</a>
         </div>
       </section>
       <section class="intro" data-copy="en" hidden>
@@ -265,13 +263,13 @@
         <p class="lead">A lightweight home screen for Android TV. Your apps close at hand, controlled with a remote.</p>
         <div class="actions">
           <div class="primary-actions">
-          <a class="download release-only" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest/download/carpe-tv.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 18v2h16v-2"/></svg> Download APK <span class="download-version" data-release-version>v0.2.65</span></a>
-          <button class="download preview-only" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 18v2h16v-2"/></svg> Download APK <span class="download-version">In development</span></button>
+          <a class="download release-only" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest/download/carpe-tv.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 18v2h16v-2"/></svg> Download APK <span class="download-version" data-release-version>v0.2.75</span></a>
+          <span class="build-label preview-only">Build 0.2.75 (82)</span>
           <a class="github-link" href="https://github.com/carpe-diem-agency/carpe-tv-launcher" aria-label="Carpe TV on GitHub" title="Carpe TV on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56v-2.2c-3.21.7-3.89-1.36-3.89-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.16 1.18a10.98 10.98 0 0 1 5.75 0c2.19-1.49 3.15-1.18 3.15-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.77 1.05.77 2.12v3.15c0 .31.21.68.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg></a>
           </div>
           <a class="secondary release-only" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest">Release files</a>
           <a class="secondary release-only" href="#faq-en">Need help?</a>
-          <p class="preview-notice preview-only"><strong>Test build 0.2.65.</strong> Local testing on Xiaomi TV Stick. A public APK is not available yet.</p>
+          <a class="secondary preview-only" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases">Public releases</a>
         </div>
       </section>
       <section class="steps preview-only" data-copy="uk">
@@ -331,8 +329,8 @@
       <h2 id="compare-title-uk">Менше кроків до улюбленого</h2>
       <p>Carpe TV відкриває обрані програми на головному екрані. Програми, які можна запустити, зібрані в бібліотеці з пошуком, а фон і заставку можна змінити під себе.</p>
       <div class="compare-grid">
-        <figure><div class="compare-screen"><img src="assets/google-tv-home-test-stick.png" width="1920" height="1080" loading="lazy" alt="Штатний головний екран Google TV з рядами рекомендацій і програм на Xiaomi TV Stick"></div><figcaption>Штатний Google TV · знімок з того самого Xiaomi TV Stick</figcaption></figure>
-        <figure><div class="compare-screen"><img src="assets/home-preview.jpg" width="1280" height="720" loading="lazy" alt="Головний екран Carpe TV з улюбленими програмами"></div><figcaption>Carpe TV 0.2.61 · знімок на Xiaomi TV Stick</figcaption></figure>
+        <figure><div class="compare-screen"><img src="assets/google-tv-home-test-stick.png" width="1920" height="1080" loading="lazy" alt="Штатний головний екран Google TV з рядами рекомендацій і програм на Xiaomi TV Stick"></div><figcaption>Штатний Google TV · знімок на Xiaomi TV Stick</figcaption></figure>
+        <figure><div class="compare-screen"><img src="assets/home-preview.jpg" width="1280" height="720" loading="lazy" alt="Головний екран Carpe TV з улюбленими програмами"></div><figcaption>Carpe TV 0.2.75 · знімок в емуляторі Android TV</figcaption></figure>
       </div>
       <div class="benefits">
         <div><strong>Один APK</strong><span>Завантаж, відкрий і підтвердь встановлення в Android. Для базового лаунчера не потрібні root чи комп’ютер.</span></div>
@@ -344,8 +342,8 @@
       <h2 id="compare-title-en">Fewer steps to your favorites</h2>
       <p>Carpe TV puts favorite apps on Home. Launchable apps are in a searchable library, while the wallpaper and screensaver are yours to choose.</p>
       <div class="compare-grid">
-        <figure><div class="compare-screen"><img src="assets/google-tv-home-test-stick.png" width="1920" height="1080" loading="lazy" alt="Stock Google TV home screen with recommendation and app rows on a Xiaomi TV Stick"></div><figcaption>Stock Google TV · captured on the same Xiaomi TV Stick</figcaption></figure>
-        <figure><div class="compare-screen"><img src="assets/home-preview.jpg" width="1280" height="720" loading="lazy" alt="Carpe TV Home with favorite apps"></div><figcaption>Carpe TV 0.2.61 · captured on Xiaomi TV Stick</figcaption></figure>
+        <figure><div class="compare-screen"><img src="assets/google-tv-home-test-stick.png" width="1920" height="1080" loading="lazy" alt="Stock Google TV home screen with recommendation and app rows on a Xiaomi TV Stick"></div><figcaption>Stock Google TV · captured on Xiaomi TV Stick</figcaption></figure>
+        <figure><div class="compare-screen"><img src="assets/home-preview.jpg" width="1280" height="720" loading="lazy" alt="Carpe TV Home with favorite apps"></div><figcaption>Carpe TV 0.2.75 · captured in an Android TV emulator</figcaption></figure>
       </div>
       <div class="benefits">
         <div><strong>One APK</strong><span>Download, open and confirm installation in Android. Basic use needs no root or computer.</span></div>
@@ -355,23 +353,23 @@
     </section>
     <section class="showcase" data-copy="uk" aria-labelledby="showcase-title-uk">
       <h2 id="showcase-title-uk">Поглянь на Carpe TV</h2>
-      <p>Відкрий бібліотеку, додай програму в обране та зміни порядок плиток пультом. Записано на Xiaomi TV Stick 4K; набір програм залежить від пристрою.</p>
+      <p>Головна, пошук програм і налаштування Carpe TV 0.2.75. Записано в емуляторі Android TV.</p>
       <div class="showcase-grid">
-        <figure><video controls playsinline preload="none" poster="assets/home-preview.jpg" aria-label="Навігація Carpe TV пультом: бібліотека, обране та порядок плиток"><source src="assets/interface-preview.mp4" type="video/mp4">Твій браузер не підтримує відео.</video><figcaption>Попередній огляд: бібліотека → обране → порядок плиток · 10 с</figcaption></figure>
+        <figure><video controls playsinline preload="none" poster="assets/home-preview.jpg" aria-label="Головна, пошук і налаштування Carpe TV"><source src="assets/interface-preview.mp4" type="video/mp4">Твій браузер не підтримує відео.</video><figcaption>Огляд Carpe TV 0.2.75 · 15 с</figcaption></figure>
         <div class="shots">
           <figure><img src="assets/home-preview.jpg" width="1280" height="720" loading="lazy" alt="Головний екран Carpe TV з улюбленими програмами на синьому фоні"><figcaption>Головна</figcaption></figure>
-          <figure><img src="assets/settings-preview.jpg" width="1280" height="720" loading="lazy" alt="Налаштування Carpe TV з вибором фону та затемнення"><figcaption>«Вигляд і звук» · 0.2.61</figcaption></figure>
+          <figure><img src="assets/settings-preview.jpg" width="1280" height="720" loading="lazy" alt="Налаштування Carpe TV з вибором фону та затемнення"><figcaption>«Вигляд і звук» · 0.2.75</figcaption></figure>
         </div>
       </div>
     </section>
     <section class="showcase" data-copy="en" hidden aria-labelledby="showcase-title-en">
       <h2 id="showcase-title-en">See Carpe TV</h2>
-      <p>Open the app library, add a favorite, and rearrange Home tiles with the remote. Recorded on a Xiaomi TV Stick 4K; installed apps vary by device.</p>
+      <p>Home, app search and settings in Carpe TV 0.2.75. Recorded in an Android TV emulator.</p>
       <div class="showcase-grid">
-        <figure><video controls playsinline preload="none" poster="assets/home-preview.jpg" aria-label="Carpe TV remote navigation: app library, favorites and tile order"><source src="assets/interface-preview.mp4" type="video/mp4">Your browser cannot play this video.</video><figcaption>Earlier preview: library → favorites → tile order · 10 sec</figcaption></figure>
+        <figure><video controls playsinline preload="none" poster="assets/home-preview.jpg" aria-label="Carpe TV Home, search and settings"><source src="assets/interface-preview.mp4" type="video/mp4">Your browser cannot play this video.</video><figcaption>Carpe TV 0.2.75 overview · 15 sec</figcaption></figure>
         <div class="shots">
           <figure><img src="assets/home-preview.jpg" width="1280" height="720" loading="lazy" alt="Carpe TV Home with favorite apps on the blue wallpaper"><figcaption>Home</figcaption></figure>
-          <figure><img src="assets/settings-preview.jpg" width="1280" height="720" loading="lazy" alt="Carpe TV Settings with wallpaper and dimming controls"><figcaption>Appearance &amp; sound · 0.2.61</figcaption></figure>
+          <figure><img src="assets/settings-preview.jpg" width="1280" height="720" loading="lazy" alt="Carpe TV Settings with wallpaper and dimming controls"><figcaption>Appearance &amp; sound · 0.2.75</figcaption></figure>
         </div>
       </div>
     </section>
@@ -403,7 +401,7 @@
       <h2 id="devices-title-uk">Пристрої</h2>
       <p>Позначаємо окремо те, що перевірили на приставці, і те, що ще чекає тесту. Вибір Home та системні дії можуть відрізнятися між прошивками.</p>
       <div class="device-list">
-        <div class="device-row"><strong>Xiaomi TV Stick 4K · MiTV-AFMU1</strong><span>Android TV 14 · перевірено пошук, збереження фокуса, налаштування, заставку й оновлення 0.2.64 → 0.2.65 через ADB</span><span class="device-state tested">Перевірено частково</span></div>
+        <div class="device-row"><strong>Xiaomi TV Stick 4K · MiTV-AFMU1</strong><span>Android TV 14 · на приставці перевірено пошук, відновлення фокуса, коротке й довге натискання Home на 0.2.74</span><span class="device-state tested">Перевірено частково</span></div>
         <div class="device-row"><strong>Xiaomi Mi Box</strong><span>Окремий тест заплановано</span><span class="device-state">Не перевірено</span></div>
         <div class="device-row"><strong>Інші Android TV / Google TV</strong><span>Потребують перевірки на конкретній моделі</span><span class="device-state">Не перевірено</span></div>
       </div>
@@ -412,7 +410,7 @@
       <h2 id="devices-title-en">Devices</h2>
       <p>We distinguish device testing from planned support. Home selection and system controls can differ across firmware.</p>
       <div class="device-list">
-        <div class="device-row"><strong>Xiaomi TV Stick 4K · MiTV-AFMU1</strong><span>Android TV 14 · search, focus restoration, settings, screensaver and the 0.2.64 → 0.2.65 ADB upgrade tested</span><span class="device-state tested">Partly tested</span></div>
+        <div class="device-row"><strong>Xiaomi TV Stick 4K · MiTV-AFMU1</strong><span>Android TV 14 · search, focus restoration and short and long Home presses tested on 0.2.74</span><span class="device-state tested">Partly tested</span></div>
         <div class="device-row"><strong>Xiaomi Mi Box</strong><span>Device test planned</span><span class="device-state">Untested</span></div>
         <div class="device-row"><strong>Other Android TV / Google TV</strong><span>Needs testing on each model</span><span class="device-state">Untested</span></div>
       </div>
@@ -421,7 +419,7 @@
       <h2 id="trust-title-uk">Перед встановленням</h2>
       <div class="trust-grid">
         <div><strong>Код і ліцензія</strong><span>Код можна переглянути на <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher">GitHub</a>. Він поширюється за <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher/blob/main/LICENSE">Apache 2.0</a>; ліцензії сторонніх компонентів зібрані <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher/blob/main/THIRD_PARTY_NOTICES.md">окремо</a>.</span></div>
-        <div><strong>Звідки брати файл</strong><span class="release-only">APK публікуємо в <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest">GitHub Releases</a>. Там само буде контрольна сума <code>SHA256SUMS</code> для перевірки завантаженого файлу.</span><span class="preview-only">APK для завантаження ще немає. Після випуску файл і його контрольну суму розмістимо в GitHub Releases.</span></div>
+        <div><strong>Звідки брати файл</strong><span class="release-only">APK публікуємо в <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest">GitHub Releases</a>. Там само буде контрольна сума <code>SHA256SUMS</code> для перевірки завантаженого файлу.</span><span class="preview-only">Публічні APK і контрольні суми доступні в GitHub Releases.</span></div>
         <div><strong>Що потрібно для запуску</strong><span>Для основних функцій достатньо встановити APK і запустити Carpe TV. Root і Shizuku не потрібні. Заміна штатного головного екрана потребує окремої перевірки на вашій моделі.</span></div>
       </div>
       <p class="aside">Програма надається «як є», без гарантій, передбачених ліцензією. <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher/blob/main/SECURITY.md">Як повідомити про проблему безпеки</a>.</p>
@@ -430,7 +428,7 @@
       <h2 id="trust-title-en">Before you install</h2>
       <div class="trust-grid">
         <div><strong>Code and license</strong><span>Read the code on <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher">GitHub</a>. It is licensed under <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher/blob/main/LICENSE">Apache 2.0</a>; third-party licenses are listed <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher/blob/main/THIRD_PARTY_NOTICES.md">separately</a>.</span></div>
-        <div><strong>Where to get the file</strong><span class="release-only">The APK is published in <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest">GitHub Releases</a>, with a <code>SHA256SUMS</code> file to verify the download.</span><span class="preview-only">The APK is not available to download yet. The file and its checksum will appear in GitHub Releases.</span></div>
+        <div><strong>Where to get the file</strong><span class="release-only">The APK is published in <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest">GitHub Releases</a>, with a <code>SHA256SUMS</code> file to verify the download.</span><span class="preview-only">Public APKs and their checksums are available in GitHub Releases.</span></div>
         <div><strong>What you need</strong><span>Install the APK and open Carpe TV. Basic features need neither root nor Shizuku. Replacing the stock Home screen needs separate verification on your model.</span></div>
       </div>
       <p class="aside">The software is provided “as is” without warranties under its license. <a href="https://github.com/carpe-diem-agency/carpe-tv-launcher/blob/main/SECURITY.md">Report a security issue</a>.</p>
