@@ -28,7 +28,7 @@ jobs:
       - name: Repository hygiene
         run: python3 scripts/check_repository.py
       - name: Check Pages download gate
-        run: python3 scripts/test_verify_pages_release.py
+        run: python3 -m unittest discover -s scripts -p 'test*pages_release.py'
       - name: Check release tag identity
         run: bash scripts/test_check_release_tag.sh
       - name: Build and lint
