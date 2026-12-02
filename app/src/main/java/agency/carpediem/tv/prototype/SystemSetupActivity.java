@@ -23,21 +23,18 @@ import com.google.zxing.BarcodeFormat;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import java.io.IOException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** A phone browser enters the one-time code; later restarts work with the TV remote. */
 public final class SystemSetupActivity extends Activity {
     private static final String TAG = "CarpeSystemSetup";
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicInteger pairingPort = new AtomicInteger();
     private LocalAdbDiscovery discovery;
     private LocalPairingServer server;
     private TextView status, address;
     private ImageView qr;
-    private Button openSettings;
+    private Button openSettings, autoStart;
     private Typeface font;
     private boolean busy, destroyed;
 
@@ -80,6 +77,12 @@ public final class SystemSetupActivity extends Activity {
         openSettings.setVisibility(View.GONE);
         panel.addView(openSettings, buttonSize());
         panel.addView(button(getString(R.string.setup_start), this::startServiceOnDevice), buttonSize());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            autoStart = button("", this::toggleAutoStart);
+            panel.addView(autoStart, buttonSize());
+            panel.addView(label(getString(R.string.setup_auto_start_help), 14, 0xffbdcce2));
+            refreshAutoStart();
+        }
         panel.addView(button(getString(R.string.shizuku_grant), () -> {
             try { SystemAccess.request(this); }
             catch (RuntimeException error) { status.setText(R.string.system_access_failed); }
@@ -111,8 +114,26 @@ public final class SystemSetupActivity extends Activity {
         if (busy) return;
         status.setText(SystemAccess.ready() ? R.string.system_access_ready
                 : SystemAccess.running() ? R.string.system_access_permission
-                : getSharedPreferences("system_setup", 0).getBoolean("paired", false)
+                : ShizukuStartup.isStarting() ? R.string.setup_searching
+                : ShizukuStartup.preferences(this).getBoolean("paired", false)
                         ? R.string.setup_paired : R.string.shizuku_stopped_short);
+    }
+
+    private void refreshAutoStart() {
+        autoStart.setText(ShizukuStartup.isAutomatic(this)
+                ? R.string.setup_auto_start_on : R.string.setup_auto_start_off);
+    }
+
+    private void toggleAutoStart() {
+        boolean enable = !ShizukuStartup.isAutomatic(this);
+        if (enable && !ShizukuStartup.preferences(this).getBoolean("paired", false)) {
+            status.setText(R.string.setup_pair_first);
+            return;
+        }
+        ShizukuStartup.setAutomatic(this, enable);
+        refreshAutoStart();
+        if (enable) startServiceOnDevice();
+        else refreshStatus();
     }
     @Override protected void onResume() { super.onResume(); refreshStatus(); }
 
@@ -171,26 +192,12 @@ public final class SystemSetupActivity extends Activity {
     private void startServiceOnDevice() {
         if (busy) return;
         if (SystemAccess.running()) { refreshStatus(); return; }
-        if (!getSharedPreferences("system_setup", 0).getBoolean("paired", false)) {
-            status.setText(R.string.setup_pair_first); return;
-        }
         busy = true; status.setText(R.string.setup_searching); stopDiscovery();
-        discovery = new LocalAdbDiscovery(this);
-        discovery.start(false, new LocalAdbDiscovery.Result() {
-            public void failed() { busy = false; if (!destroyed) status.setText(R.string.setup_no_connection); }
-            public void found(int port) { worker.execute(() -> {
-                boolean started = false;
-                try (LocalAdbAccess adb = new LocalAdbAccess(SystemSetupActivity.this)) {
-                    adb.startShizuku(SystemSetupActivity.this, port); started = true;
-                } catch (Exception | LinkageError ignored) { }
-                final boolean result = started;
-                main.post(() -> {
-                    if (destroyed) return;
-                    busy = false;
-                    status.setText(result ? R.string.setup_started : R.string.setup_start_failed);
-                    if (result) main.postDelayed(SystemSetupActivity.this::refreshStatus, 1500);
-                });
-            }); }
+        ShizukuStartup.start(this, message -> {
+            if (destroyed) return;
+            busy = false;
+            if (SystemAccess.running()) refreshStatus();
+            else status.setText(message);
         });
     }
     private void returnToSetup() {
@@ -204,6 +211,6 @@ public final class SystemSetupActivity extends Activity {
         pairingPort.set(0);
     }
     @Override protected void onDestroy() {
-        destroyed = true; stopSession(); main.removeCallbacksAndMessages(null); worker.shutdownNow(); super.onDestroy();
+        destroyed = true; stopSession(); main.removeCallbacksAndMessages(null); super.onDestroy();
     }
 }

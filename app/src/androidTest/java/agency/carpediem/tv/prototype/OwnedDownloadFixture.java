@@ -17,6 +17,7 @@ import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -34,6 +35,10 @@ final class OwnedDownloadFixture implements AutoCloseable {
     private volatile boolean closed;
     private final java.util.concurrent.atomic.AtomicInteger redirectHits=new java.util.concurrent.atomic.AtomicInteger();
     private volatile boolean retryEndpointHit;
+    private final CountDownLatch retryRequested = new CountDownLatch(1);
+    private final CountDownLatch releaseRetryBody = new CountDownLatch(1);
+    private boolean sentRetryOnceFailure;
+    private volatile byte[] retryBody;
     boolean retryEndpointHit(){return retryEndpointHit;}
     int redirectHits(){return redirectHits.get();}
 
@@ -87,6 +92,14 @@ final class OwnedDownloadFixture implements AutoCloseable {
     long queuedAt(File destination,String fragment)throws Exception {return enqueueAt(destination,requestUri(fragment),true);}
     long retryingRedirectAt(File destination,String fragment)throws Exception {return enqueueAt(destination,retryingRedirectUri(fragment),false,
             "Validation fixture"+UpdateDestinationMatch.descriptionSuffix(fragment));}
+    long retryOnceAt(File destination, String fragment, byte[] body) throws Exception {
+        retryBody = body;
+        return enqueueAt(destination, requestUri(fragment).buildUpon().path("/retry-once").build(), false);
+    }
+
+    boolean awaitRetry() throws InterruptedException { return retryRequested.await(95, TimeUnit.SECONDS); }
+
+    void sendRetryBody() { releaseRetryBody.countDown(); }
     private long enqueueAt(File destination,Uri uri,boolean requireIdle)throws Exception {
         return enqueueAt(destination,uri,requireIdle,null);
     }
@@ -127,6 +140,14 @@ final class OwnedDownloadFixture implements AutoCloseable {
                 if(matched!=4)throw new IOException("Loopback request headers exceeded bound");
                 OutputStream output=socket.getOutputStream();
                 String request=headers.toString();
+                boolean retryOnce = request.startsWith("GET /retry-once ");
+                if (retryOnce && !sentRetryOnceFailure) {
+                    sentRetryOnceFailure = true;
+                    retryEndpointHit = true;
+                    output.write("HTTP/1.1 503 Service Unavailable\r\nRetry-After: 30\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                    output.flush();
+                    continue;
+                }
                 if(request.startsWith("GET /fixture-retry ")) {
                     retryEndpointHit=true;
                     output.write("HTTP/1.1 503 Service Unavailable\r\nRetry-After: 120\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
@@ -139,8 +160,20 @@ final class OwnedDownloadFixture implements AutoCloseable {
                     output.write(("HTTP/1.1 301 Moved Permanently\r\nLocation: "+location+"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                     output.flush();continue;
                 }
-                output.write(("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: "+BYTES+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-                output.write(new byte[BYTES]);output.flush();
+                byte[] body = retryOnce ? retryBody : new byte[BYTES];
+                output.write(("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: "+body.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                if (retryOnce) {
+                    output.flush();
+                    retryRequested.countDown();
+                    try {
+                        if (!releaseRetryBody.await(15, TimeUnit.SECONDS)) throw new IOException("Retry body gate timed out");
+                    } catch (InterruptedException error) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("Retry response interrupted", error);
+                    }
+                    if (closed) continue;
+                }
+                output.write(body);output.flush();
             }catch(SocketTimeoutException timeout){/* Recheck close at bounded intervals. */}
             catch(SocketException stopped){if(!closed)throw stopped;}
         }
@@ -148,6 +181,7 @@ final class OwnedDownloadFixture implements AutoCloseable {
 
     @Override public void close()throws Exception {
         closed=true;Throwable failure=null;
+        sendRetryBody();
         try{server.close();serving.get(5,TimeUnit.SECONDS);}catch(Throwable error){failure=error;}
         executor.shutdownNow();
         try{require(executor.awaitTermination(5,TimeUnit.SECONDS),"Loopback server did not stop");}catch(Throwable error){failure=append(failure,error);}

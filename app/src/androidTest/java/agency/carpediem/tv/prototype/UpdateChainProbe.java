@@ -3,8 +3,10 @@ package agency.carpediem.tv.prototype;
 import android.app.DownloadManager;
 import android.app.Instrumentation;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.database.Cursor;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -68,6 +70,9 @@ final class UpdateChainProbe {
                 } else {
                     require(UpdateManager.target(c).isFile()&&expected.equals(hash(UpdateManager.target(c))),"Ready target bytes differ");
                     inspectUi(test,c,server.url("/feed"),false,result);
+                    if ("yes".equals(args.getString("invalidInstallRetry"))) {
+                        verifyInvalidInstallRetry(test, c, server, prefs, dm, owned, files, expected, result);
+                    }
                     result.putString("updatechain","PASS: actual check, metadata, HEAD, DownloadManager GET and production package/version/signer/hash verifier reached ready; no installation");
                     UpdateManager.cancel(c);
                 }
@@ -91,6 +96,54 @@ final class UpdateChainProbe {
             }catch(Throwable cleanup){if(failure==null)failure=cleanup;else failure.addSuppressed(cleanup);}
         }
         if(failure instanceof Exception)throw(Exception)failure;if(failure instanceof Error)throw(Error)failure;
+    }
+
+    private static void verifyInvalidInstallRetry(Instrumentation test, Context context, Feed server,
+            SharedPreferences prefs, DownloadManager manager, Set<Long> owned, Set<String> files,
+            String expected, Bundle result) throws Exception {
+        long rejectedId = prefs.getLong("downloadId", -1);
+        File rejectedApk = UpdateManager.target(context);
+        String operation = prefs.getString("downloadOperation", null);
+        int session = Integer.MAX_VALUE;
+        require(rejectedId >= 0 && owned.contains(rejectedId) && rejectedApk.isFile() && operation != null,
+                "No owned Ready download to reject");
+        require(context.getPackageManager().getPackageInstaller().getSessionInfo(session) == null,
+                "Synthetic installer session ID is already in use");
+        int heads = server.heads.get(), gets = server.gets.get();
+        inspectUi(test, context, server.url("/feed"), false, result, screen -> {
+            SettingsStructureProbe.main(test, () -> {
+                require(screen.getCurrentFocus() == screen.findViewById(R.id.update_install),
+                        "Ready action must have focus before the callback");
+                require(prefs.edit().putString("state", "installing").putInt("sessionId", session)
+                        .putString("sessionDownloadOperation", operation).putLong("sessionDownloadId", rejectedId)
+                        .commit(), "Unable to bind the synthetic installer result");
+                Intent rejected = new Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, session)
+                        .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_INVALID);
+                new UpdateInstallReceiver().onReceive(context, rejected);
+            });
+            try (Cursor row = manager.query(new DownloadManager.Query().setFilterById(rejectedId))) {
+                require(row != null && !row.moveToFirst() && !rejectedApk.exists(),
+                        "The rejected DownloadManager row or APK survived");
+            }
+            View download = screen.findViewById(R.id.update_download);
+            View install = screen.findViewById(R.id.update_install);
+            TextView status = screen.findViewById(R.id.update_status);
+            SettingsStructureProbe.await(test, () -> "available".equals(UpdateManager.state(context))
+                            && screen.getCurrentFocus() == download && download.isEnabled()
+                            && !install.isShown() && status.getText().toString().equals(screen.getString(R.string.update_installer_invalid)),
+                    "Rejection must show the message and focus Download, with Install hidden");
+            test.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+            awaitDownloadTerminal(context, server, "ready", owned, files, 90000);
+            capture(prefs, owned, files);
+            long replacementId = prefs.getLong("downloadId", -1);
+            require(replacementId >= 0 && replacementId != rejectedId
+                    && server.heads.get() > heads && server.gets.get() > gets
+                    && expected.equals(hash(UpdateManager.target(context))), "Redownload did not verify a fresh copy of the candidate");
+            SettingsStructureProbe.await(test, () -> install.isShown() && screen.getCurrentFocus() == install && !download.isShown(),
+                    "Ready must restore focus to the install action");
+        });
+        result.putString("updatechain_invalid_install_retry",
+                "PASS: synthetic invalid result retired the old row and APK; one D-pad OK on focused Download reached verified Ready with a fresh row");
     }
 
     private static void verifyWrongSigner(Instrumentation test, Context context, PackageInfo expected,

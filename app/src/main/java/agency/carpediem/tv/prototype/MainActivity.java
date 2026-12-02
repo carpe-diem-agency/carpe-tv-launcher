@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
@@ -71,6 +72,9 @@ public final class MainActivity extends Activity {
     private volatile boolean destroyed;
     private String focusedPackage;
     private String pendingHomePackage;
+    private boolean pendingSystemHome;
+    private boolean revealingHomeTarget;
+    private int appsSearchGeneration;
     private String restoredHomeFavorite;
     private String launchedAppAwaitingReturn;
     private String movingPackage;
@@ -110,12 +114,17 @@ public final class MainActivity extends Activity {
     private boolean systemOperation;
     private AlertDialog systemConfirmation;
     private android.app.Dialog settingsDialog;
+    private android.app.Dialog favoriteDialog;
+    private android.app.Dialog sleepTimerDialog;
     private View pendingModalFocus;
     private Runnable pendingFeedbackLaunch;
     private void refreshSystemAccessUi(){runOnUiThread(()->{if(!destroyed)refreshApplicationAudit();});}
     private final rikka.shizuku.Shizuku.OnRequestPermissionResultListener systemPermissionResult=(code,result)->{if(code==508)refreshSystemAccessUi();};
     private final rikka.shizuku.Shizuku.OnBinderReceivedListener systemBinderReady=this::refreshSystemAccessUi;
     private final rikka.shizuku.Shizuku.OnBinderDeadListener systemBinderDead=this::refreshSystemAccessUi;
+    private final SharedPreferences.OnSharedPreferenceChangeListener updateStateListener = (preferences, key) -> {
+        if (key == null || "state".equals(key) || "metadata".equals(key)) updateToolbarShortcut();
+    };
     private android.graphics.Bitmap blurredWallpaper;
     private android.graphics.Bitmap appsWallpaper;
     private android.graphics.Bitmap settingsWallpaper;
@@ -164,7 +173,7 @@ public final class MainActivity extends Activity {
             content.post(() -> showWelcome(false));
         if (intent.getBooleanExtra("from_home", false) || intent.hasCategory(Intent.CATEGORY_HOME)) {
             launchedAppAwaitingReturn = null;
-            restoreLastOpenedApp();
+            restoreLastOpenedApp(true);
         }
     }
     @Override public void onCreate(Bundle state) {
@@ -213,9 +222,10 @@ public final class MainActivity extends Activity {
                 && !HomeChoice.isSelected(this);
         renderPage();
         if (welcome) content.post(() -> showWelcome(true));
-        if (state == null && !welcome && (preferences.contains("last_opened_package")
-                || getIntent().getBooleanExtra("from_home", false)
-                || getIntent().hasCategory(Intent.CATEGORY_HOME))) restoreLastOpenedApp();
+        boolean systemHome = getIntent().getBooleanExtra("from_home", false) || getIntent().hasCategory(Intent.CATEGORY_HOME);
+        if (state == null && !welcome && (preferences.contains("last_opened_package") || systemHome)) {
+            restoreLastOpenedApp(systemHome);
+        }
         openTestUpdates(getIntent());
         restoreLanguageFocus = state != null && state.getBoolean("languageFocus",false);
         worker.execute(() -> {
@@ -315,18 +325,19 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        ShizukuStartup.maybeStart(this);
         if (launchedAppAwaitingReturn != null) {
             String returnedPackage = launchedAppAwaitingReturn;
             launchedAppAwaitingReturn = null;
             // Returning to this Activity keeps the page and query used to launch the app.
-            restoreOpenedTile(returnedPackage);
+            restoreOpenedTile(returnedPackage, false);
         }
         wallpaperResumed=true; scheduleWallpaperRotation(); scheduleScreensaver();
         updateBackground();
         blueWallpaperMotion.setResumed(true);
         updateHomeGreeting(); updateSaverCacheStatus(); updateSleepTimerIndicator();
         if("settings".equals(page) && "audit".equals(settingsCategory)) refreshApplicationAudit();
-        UpdateManager.maybeCheck(this);
+        if (BuildConfig.SELF_UPDATE_ENABLED) UpdateManager.maybeCheck(this);
         TextView status = content.findViewById(R.id.home_status);
         if (status != null) status.setText(HomeChoice.status(this));
         TextView homeWarning = content.findViewById(R.id.home_remote_warning);
@@ -354,6 +365,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStart() {
         super.onStart();
+        if (BuildConfig.SELF_UPDATE_ENABLED) {
+            UpdateManager.prefs(this).registerOnSharedPreferenceChangeListener(updateStateListener);
+            updateToolbarShortcut();
+        }
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_PACKAGE_ADDED);
         filter.addAction(Intent.ACTION_PACKAGE_REMOVED);
@@ -363,6 +378,9 @@ public final class MainActivity extends Activity {
         else registerReceiver(packagesChanged, filter);
     }
     @Override protected void onStop() {
+        if (BuildConfig.SELF_UPDATE_ENABLED) {
+            UpdateManager.prefs(this).unregisterOnSharedPreferenceChangeListener(updateStateListener);
+        }
         unregisterReceiver(packagesChanged);
         super.onStop();
     }
@@ -581,7 +599,7 @@ public final class MainActivity extends Activity {
         appsRestoreObserver.addOnPreDrawListener(appsRestoreLayout);
         scroll.invalidate();
     }
-    private void restoreLastOpenedApp() {
+    private void restoreLastOpenedApp(boolean systemHome) {
         android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
         String pkg = prefs.getString("last_opened_package", null);
         if (pkg == null) {
@@ -591,19 +609,40 @@ public final class MainActivity extends Activity {
         }
         String target = getFavorites().contains(pkg) ? "home" : "apps";
         openPage(target);
-        restoreOpenedTile(pkg);
+        restoreOpenedTile(pkg, systemHome);
     }
-    private void restoreOpenedTile(String pkg) {
+    private void restoreOpenedTile(String pkg, boolean systemHome) {
         restoredHomeFavorite = null;
         focusedPackage = pkg;
         pendingHomePackage = pkg;
+        pendingSystemHome = systemHome;
         focusPendingHomeApp();
     }
     private void focusPendingHomeApp() {
         if (pendingHomePackage == null || !hasWindowFocus()) return;
         View tile = findPageTile(content, pendingHomePackage);
+        if (tile == null && pendingSystemHome && "apps".equals(page) && !query.isEmpty()
+                && allApps.stream().anyMatch(app -> app.pkg.equals(pendingHomePackage))) {
+            EditText search = content.findViewById(R.id.apps_search);
+            if (search != null) {
+                boolean previousRendering = renderingPage;
+                renderingPage = true;
+                revealingHomeTarget = true;
+                try {
+                    search.setText("");
+                } finally {
+                    revealingHomeTarget = false;
+                    renderingPage = previousRendering;
+                }
+                tile = findPageTile(content, pendingHomePackage);
+            }
+        }
         if (tile == null && displayedApps != null) tile = findPageTile(content, null);
-        if (tile != null && tile.isAttachedToWindow() && tile.requestFocus()) pendingHomePackage = null;
+        if (tile != null && tile.isAttachedToWindow()
+                && (pendingSystemHome ? tile.requestFocusFromTouch() : tile.requestFocus())) {
+            pendingHomePackage = null;
+            pendingSystemHome = false;
+        }
     }
 
     private boolean restoreHomeFavoriteFocus() {
@@ -652,19 +691,31 @@ public final class MainActivity extends Activity {
         panel.setPadding(dp(28), dp(28), dp(28), dp(28)); panel.setBackground(surface(getColor(R.color.cd_modal_surface), 20));
         TextView title = label(getString(R.string.welcome_title), 24, Color.WHITE);
         panel.addView(title);
-        TextView message = label(getString(R.string.welcome_message), 15, getColor(R.color.cd_text_secondary));
+        boolean remoteHomeSupported = HomeChoice.supportsRemoteHome(this);
+        String welcomeMessage = remoteHomeSupported
+                ? getString(R.string.welcome_message_xiaomi, getApplicationInfo().loadLabel(getPackageManager()))
+                : getString(R.string.welcome_message);
+        TextView message = label(welcomeMessage, 15, getColor(R.color.cd_text_secondary));
         message.setTypeface(font); message.setPadding(0, dp(12), 0, dp(24));
         panel.addView(message);
         Button explore = action(getString(R.string.welcome_explore), () -> {
             rememberChoice.run(); dialog.dismiss();
         });
         panel.addView(explore, new LinearLayout.LayoutParams(-1, dp(52)));
+        if (remoteHomeSupported) {
+            Button remoteHome = action(getString(R.string.home_remote_setup), () ->
+                    UiSounds.watch(HomeChoice.configureRemoteHome(this)));
+            LinearLayout.LayoutParams remoteRow = new LinearLayout.LayoutParams(-1, dp(52));
+            remoteRow.topMargin = dp(10);
+            panel.addView(remoteHome, remoteRow);
+        }
         Button choose = action(getString(R.string.make_home), () -> {
             // Keep onboarding available if Android's Home chooser is dismissed.
             dialog.dismiss(); HomeChoice.request(this);
         });
-        LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(-1, dp(52)); second.topMargin = dp(10);
-        panel.addView(choose, second);
+        LinearLayout.LayoutParams homeRow = new LinearLayout.LayoutParams(-1, dp(52));
+        homeRow.topMargin = dp(10);
+        panel.addView(choose, homeRow);
         dialog.setContentView(panel);
         dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         dialog.getWindow().setWindowAnimations(motionEnabled() ? R.style.LumaDialogMotion : 0);
@@ -1084,8 +1135,10 @@ public final class MainActivity extends Activity {
             company.setId(R.id.about_company);company.setFocusable(true);company.setBackgroundResource(R.drawable.control_background);
             company.setPadding(dp(12),dp(10),dp(12),dp(10));
             UiSounds.click(company,v->openExternalPage("https://carpediem.agency/"));detail.addView(company);
-            addSettingAction(detail,getString(R.string.about_check_updates),()->startActivity(new Intent(this,UpdatesActivity.class)));
-            detail.getChildAt(detail.getChildCount()-1).setId(R.id.about_updates);
+            if (BuildConfig.SELF_UPDATE_ENABLED) {
+                addSettingAction(detail,getString(R.string.about_check_updates),()->startActivity(new Intent(this,UpdatesActivity.class)));
+                detail.getChildAt(detail.getChildCount()-1).setId(R.id.about_updates);
+            }
             addSettingAction(detail,getString(R.string.report_problem),this::showFeedback);
             detail.getChildAt(detail.getChildCount()-1).setId(R.id.about_feedback);
             addSettingAction(detail,getString(R.string.about_authors),()->{
@@ -1232,6 +1285,9 @@ public final class MainActivity extends Activity {
         try {getPackageManager().getActivityInfo(new android.content.ComponentName(this,MainActivity.class.getPackage().getName()+".HomeEntry"),PackageManager.MATCH_DISABLED_COMPONENTS);available=true;}
         catch(PackageManager.NameNotFoundException ignored) { }
         if(available) sheetAction(body,getString(R.string.make_home),owner,()->HomeChoice.request(this));
+        if(HomeChoice.supportsRemoteHome(this)) {
+            sheetAction(body,getString(R.string.home_remote_setup),owner,()->origin.post(() -> showRemoteHomeDisclosure(origin)));
+        }
         sheetAction(body,getString(R.string.choose_home),owner,()->HomeChoice.chooseOther(this));
         try {
             getPackageManager().getApplicationInfo("com.google.android.apps.tv.launcherx",PackageManager.MATCH_DISABLED_COMPONENTS);
@@ -1239,6 +1295,20 @@ public final class MainActivity extends Activity {
         } catch(PackageManager.NameNotFoundException ignored) { }
         owner[0]=showSettingsPanel(R.string.device_home_actions,body,origin,550);
     }
+
+    private void showRemoteHomeDisclosure(View origin) {
+        if (destroyed || isFinishing() || settingsDialog != null || !origin.isShown()) return;
+        AlertDialog dialog = HomeChoice.configureRemoteHome(this);
+        settingsDialog = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            if (releaseSettingsDialog(dialog) && origin.isAttachedToWindow() && origin.isShown()) {
+                pendingModalFocus = origin;
+                restorePendingModalFocus();
+            }
+        });
+        UiSounds.watch(dialog);
+    }
+
     private void showSystemActions() {
         View origin=content.findViewById(R.id.device_system_actions);LinearLayout body=sheetBody();android.app.Dialog[] owner={null};
         TextView status=label(getString(SystemAccess.ready()?R.string.system_access_ready:SystemAccess.running()?R.string.system_access_permission:R.string.shizuku_stopped_short),14,getColor(R.color.cd_text_secondary));
@@ -1811,6 +1881,11 @@ public final class MainActivity extends Activity {
         renderingPage = true;
         try {
             renderPageContent();
+            View update = toolbarUpdateButton();
+            if (BuildConfig.SELF_UPDATE_ENABLED && update != null) {
+                UiSounds.click(update, v -> startActivity(new Intent(this, UpdatesActivity.class)));
+                updateToolbarShortcut();
+            }
             if ("home".equals(page)) updateHomeTextContrast();
         }
         finally { renderingPage = false; configureStateFade(content); }
@@ -1903,10 +1978,13 @@ public final class MainActivity extends Activity {
                     if(!query.contentEquals(s)) {
                         cancelPendingAppsLayout();restoredAppsScrollY=-1;restoredAppsFocusPackage=null;
                     }
+                    int generation = ++appsSearchGeneration;
                     query = s.toString();
                     renderList(list, allApps, false);
+                    if (revealingHomeTarget) return;
                     appScroll.scrollTo(0, 0);
                     appScroll.post(() -> {
+                        if (generation != appsSearchGeneration) return;
                         appScroll.scrollTo(0, 0);
                         list.invalidate();
                         appScroll.invalidate();
@@ -1968,6 +2046,7 @@ public final class MainActivity extends Activity {
             updateHomeGreeting();
         }
         restorePendingAppsState();
+        updateToolbarShortcut();
         pageMotion.play(content,direction);
         if(auditActive()) refreshApplicationAudit();
         updateSleepTimerIndicator();
@@ -2004,12 +2083,48 @@ public final class MainActivity extends Activity {
     private void linkHomeHeaderDown(int tileId) {
         View timer=findViewById(R.id.home_power);
         if(timer!=null) timer.setNextFocusDownId(tileId);
+        View update = content.findViewById(R.id.home_update);
+        if (update != null) update.setNextFocusDownId(tileId);
         View wifi=findViewById(R.id.home_wifi);
         if(wifi!=null) wifi.setNextFocusDownId(tileId);
         View bluetooth=findViewById(R.id.home_bluetooth);
         if(bluetooth!=null) bluetooth.setNextFocusDownId(tileId);
         View sleepTimer=findViewById(R.id.home_timer);
         if(sleepTimer!=null) sleepTimer.setNextFocusDownId(tileId);
+    }
+
+    private View toolbarUpdateButton() {
+        return content == null ? null : content.findViewById(switch (page) {
+            case "home" -> R.id.home_update;
+            case "apps" -> R.id.apps_update;
+            default -> R.id.settings_update;
+        });
+    }
+
+    private void updateToolbarShortcut() {
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return;
+        View shortcut = toolbarUpdateButton();
+        if (shortcut == null) return;
+        boolean available = UpdateManager.hasNewerUpdate(this);
+        if (available == (shortcut.getVisibility() == View.VISIBLE)) return;
+        View power = content.findViewById(switch (page) {
+            case "home" -> R.id.home_power;
+            case "apps" -> R.id.apps_power;
+            default -> R.id.settings_power;
+        });
+        View wifi = content.findViewById(switch (page) {
+            case "home" -> R.id.home_wifi;
+            case "apps" -> R.id.apps_wifi;
+            default -> R.id.settings_wifi;
+        });
+        int defaultPowerRight = "home".equals(page) ? wifi.getId() : View.NO_ID;
+        int defaultWifiLeft = "home".equals(page) ? power.getId() : View.NO_ID;
+        power.setNextFocusRightId(available ? shortcut.getId() : defaultPowerRight);
+        wifi.setNextFocusLeftId(available ? shortcut.getId() : defaultWifiLeft);
+        shortcut.setNextFocusLeftId(power.getId());
+        shortcut.setNextFocusRightId(wifi.getId());
+        if (!available && shortcut.hasFocus()) power.requestFocus();
+        shortcut.setVisibility(available ? View.VISIBLE : View.GONE);
     }
     private int homeHeaderForColumn(int column) {
         if (column == 0) return R.id.home_power;
@@ -2502,6 +2617,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void showFavoriteMenu(AppItem app, View anchor) {
+        if (destroyed || isFinishing() || favoriteDialog != null) return;
         List<String> favorites = getFavorites(); int index = favorites.indexOf(app.pkg);
         android.app.Dialog dialog = new android.app.Dialog(this);
         View sheet = getLayoutInflater().inflate(R.layout.dialog_app_actions, null);
@@ -2545,7 +2661,14 @@ public final class MainActivity extends Activity {
             AppActionsLayout.addRow(rows,button);
         }
         dialog.setContentView(sheet);
-        dialog.setOnDismissListener(d -> { if (anchor.isAttachedToWindow()) { anchor.requestFocus(); if (artwork != null) artwork.findViewById(R.id.focus_outline).setAlpha(1); } });
+        dialog.setOnDismissListener(d -> {
+            if (favoriteDialog != dialog) return;
+            favoriteDialog = null;
+            if (!destroyed && !isFinishing() && anchor.isAttachedToWindow()) {
+                anchor.requestFocus();
+                if (artwork != null) artwork.findViewById(R.id.focus_outline).setAlpha(1);
+            }
+        });
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             dialog.getWindow().setWindowAnimations(motionEnabled() ? R.style.LumaDialogMotion : 0);
@@ -2554,6 +2677,7 @@ public final class MainActivity extends Activity {
         }
         int width = dialogWidth(300);
         int height = AppActionsLayout.boundedHeight(sheet,width,getResources().getDisplayMetrics().heightPixels);
+        favoriteDialog = dialog;
         dialog.show(); UiSounds.watch(dialog); dialog.getWindow().setLayout(width,height); rows.getChildAt(0).requestFocus();
     }
     static android.content.SharedPreferences preferences(android.content.Context context) {
@@ -2570,12 +2694,16 @@ public final class MainActivity extends Activity {
     }
 
     private boolean motionEnabled() { return motionEnabled(this); }
-    private void showSleepTimer() { new SleepTimerDialog(this, motionEnabled()).show(); }
+    private void showSleepTimer() {
+        if (destroyed || isFinishing() || (sleepTimerDialog != null && sleepTimerDialog.isShowing())) return;
+        sleepTimerDialog = new SleepTimerDialog(this, motionEnabled()).show();
+    }
     private void showSleepNow() {
         // Power is global. Dismiss the previous page before its confirmation appears.
         if (!"home".equals(page)) openPage("home");
         if (!SystemAccess.ready()) {
-            Toast.makeText(this, R.string.sleep_access, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, ShizukuStartup.isStarting() ? R.string.sleep_access_starting : R.string.sleep_access,
+                    Toast.LENGTH_LONG).show();
             return;
         }
         AlertDialog confirmation=new AlertDialog.Builder(this)
@@ -2723,6 +2851,12 @@ public final class MainActivity extends Activity {
         pendingModalFocus = null;
         android.app.Dialog dialog = settingsDialog;
         settingsDialog = null;
+        if (dialog != null) dialog.dismiss();
+        dialog = favoriteDialog;
+        favoriteDialog = null;
+        if (dialog != null) dialog.dismiss();
+        dialog = sleepTimerDialog;
+        sleepTimerDialog = null;
         if (dialog != null) dialog.dismiss();
         cancelPendingAppsLayout();stopAuditRefresh();settingsDetailGeneration++;settingsDialogRequest++;
         wallpaperTimer.removeCallbacks(wallpaperRotationTick);

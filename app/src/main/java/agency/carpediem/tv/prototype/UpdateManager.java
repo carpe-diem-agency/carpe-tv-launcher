@@ -55,6 +55,19 @@ final class UpdateManager {
     static long version(PackageInfo p) { return Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode; }
     static PackageInfo installed(Context c) throws Exception { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0); }
     static String state(Context c) { return prefs(c).getString("state", "idle"); }
+    static boolean hasNewerUpdate(Context c) {
+        switch (state(c)) {
+            case "available": case "preparing": case "downloading": case "verifying":
+            case "ready": case "installing": case "confirming":
+                try {
+                    return metadata(c).optLong("versionCode", -1) > BuildConfig.VERSION_CODE;
+                } catch (org.json.JSONException invalidMetadata) {
+                    return false;
+                }
+            default:
+                return false;
+        }
+    }
     static String appVersion(Context c) { try { return installed(c).versionName; } catch (Exception e) { return "—"; } }
     static boolean busy(Context c) { return Arrays.asList("checking", "preparing", "downloading", "verifying", "installing", "confirming").contains(state(c)); }
     static void setState(Context c, String state, String message) {
@@ -291,6 +304,8 @@ final class UpdateManager {
                 prefs(c).edit().putString("metadata", m.toString()).apply();
                 setState(c,"available",R.string.update_available_prefix,m.getString("versionName"));
                 if (prefs(c).getBoolean("autoDownload", false)) download(c);
+            } catch (UnknownHostException | ConnectException | NoRouteToHostException unavailable) {
+                setState(c, "error", R.string.update_connection_failed);
             } catch (Exception e) { error(c, e); }
             finally { BUSY.set(false); }
         });
