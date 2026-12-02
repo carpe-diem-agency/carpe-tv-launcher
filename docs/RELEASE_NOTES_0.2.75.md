@@ -11,3 +11,5 @@
 - **`carpe-tv-home.apk`** — окрема збірка для Xiaomi TV Stick **MiTV-AFMU1 з Android TV 14**, якщо фізична кнопка Home продовжує відкривати Google TV. Встанови через Wi-Fi ADB, потім увімкни службу Home та вибери Carpe TV Home. Утримання Home відкриває панель Android. Оновлення цієї збірки встановлюються вручну через ADB. [Інструкція для Xiaomi](https://github.com/carpe-diem-agency/carpe-tv-launcher/blob/v0.2.75/docs/INSTALL.uk.md#carpe-tv-home-на-xiaomi)
 
 `SHA256SUMS` містить контрольні суми обох APK.
+
+Якщо APK не встановлюється, Home відкриває Google TV або оновлення чекає на мережу, відкрий [часті питання зі скриншотами](https://carpe-diem-agency.github.io/carpe-tv-launcher/#faq-uk).

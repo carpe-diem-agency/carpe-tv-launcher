@@ -103,6 +103,9 @@ jobs:
           cp docs/assets/google-tv-home-test-stick.png site/assets/google-tv-home-test-stick.png
           cp docs/assets/settings-preview.jpg site/assets/settings-preview.jpg
           cp docs/assets/interface-preview.mp4 site/assets/interface-preview.mp4
+          for image in faq-install faq-home faq-update faq-device; do
+            cp "docs/assets/$image.jpg" "site/assets/$image.jpg"
+          done
       - name: Enable download after stable release verification
         if: ${{ inputs.release_tag != '' || steps.stable.outputs.ready == 'true' }}
         run: |
