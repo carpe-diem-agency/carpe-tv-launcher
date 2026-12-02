@@ -293,3 +293,29 @@ personal Home role was confirmed. The HDMI projector was off. The changed
 focus behavior was separately exercised by the isolated instrumentation test
 recorded in [PERFORMANCE_CHECK.md](PERFORMANCE_CHECK.md); the current signed
 APK has not yet been exercised through physical Home or a live release link.
+
+## 0.2.75 GitHub release candidate
+
+The two APKs use the same release certificate as public 0.2.74. The regular
+APK has SHA-256 `dd6d1b28ef1b0a966fb457c04a9d59a5f947641c8b90e2194ea67dde1e898030`.
+The Home APK has SHA-256 `938a25d1f2fbc1e556ab4ae922bc6d96e5d30c0755398308eb908d68100455e7`.
+Signature, alignment, included media and licenses, four source-built SPAKE2
+libraries, update metadata and bundle verification passed. Both Lint runs
+reported 0 errors and 76 warnings.
+
+- Exact public 0.2.74 upgraded in place to the exact signed regular 0.2.75 on
+  an isolated Android TV 14 AVD. UID, first install time and the dismissed
+  welcome screen were preserved. Android and the installed APK hash confirmed
+  the new version and the launcher opened.
+- The exact signed Home 0.2.75 installed alongside it and opened its own
+  welcome screen. The AVD does not meet the Xiaomi model check. The Xiaomi
+  activation action stayed hidden and Android retained its stock resolver,
+  Home role and Accessibility state after installation and cleanup.
+- The physical Xiaomi verified the same Home implementation with the retained
+  personal 0.2.74 APK, including return after sleep and short/long presses
+  after reboot. The new public Home package has a different application ID
+  and was checked for installation on the AVD. The exact public APK was
+  not installed on the owner's working Xiaomi. [Physical Home evidence](STOCK_HOME_CONTROL.md)
+- A locally built Pages preview exposed the verified 0.2.75 downloads in
+  English and Ukrainian. A run with the actual 0.2.74 bundle exposed only
+  the regular APK. All 27 release and rendering tests passed.
