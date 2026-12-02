@@ -1,16 +1,17 @@
 # Carpe TV — лаунчер для Android TV та Google TV
 
-[**Стабільний реліз v0.2.75**](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/tag/v0.2.75) ·
-[Завантажити APK](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/download/v0.2.75/carpe-tv.apk) ·
+[![Релізи та APK](https://img.shields.io/github/v/release/carpe-diem-agency/carpe-tv-launcher?style=flat-square&logo=github&color=1f6feb&label=%D0%A0%D0%B5%D0%BB%D1%96%D0%B7%D0%B8%20%D1%82%D0%B0%20APK)](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest)
+[![Встановлення](https://img.shields.io/badge/%D0%92%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%BD%D1%8F-334155?style=flat-square)](docs/INSTALL.uk.md)
+[![Оновлення](https://img.shields.io/badge/%D0%9E%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%BD%D1%8F-334155?style=flat-square)](docs/UPDATING.uk.md)
+[![Історія змін](https://img.shields.io/badge/%D0%86%D1%81%D1%82%D0%BE%D1%80%D1%96%D1%8F%20%D0%B7%D0%BC%D1%96%D0%BD-334155?style=flat-square)](CHANGELOG.md)
+
+[**Завантажити APK**](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest/download/carpe-tv.apk) ·
 [Інструкція на сайті](https://carpe-diem-agency.github.io/carpe-tv-launcher/)
 
 Carpe TV — легкий домашній екран для телевізора чи приставки. Улюблені програми,
 бібліотека з пошуком і керування пультом. Без обов’язкового акаунта.
 
 [English](README.en.md) · **Українська**
-
-[Релізи та APK](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases) ·
-[Встановлення](docs/INSTALL.uk.md) · [Оновлення](docs/UPDATING.uk.md) · [Історія змін](CHANGELOG.md)
 
 [Коротка інструкція](docs/QUICKSTART.uk.md)
 
