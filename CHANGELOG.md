@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.75
+
+- Show an update shortcut only when a newer Carpe TV version is available.
+- Restore the last opened app's tile when returning Home, including when a search hid it.
+- Fix sleep timer dismissal when Android recreates Carpe TV.
+- Offer optional Shizuku startup when opening Carpe TV after pairing.
+- Add a separate Carpe TV Home APK for the tested Xiaomi TV Stick, installed via Wi-Fi ADB.
+
 ## 0.2.74
 
 - Explain when an update download is waiting for a connection or a retry, and keep Cancel available while it waits.

@@ -19,9 +19,7 @@
 з тієї самої сторінки на телефон і передай файл на телевізор. Для приймання
 файлу деяким приставкам потрібна окрема програма з Google Play.
 
-Зараз сторінка показує лише попередній перегляд: кнопка завантаження стане активною
-після публічного релізу. [GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases)
-буде запасним джерелом того самого APK.
+Той самий APK доступний у [GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases).
 
 1. Відкрий завантажений APK на телевізорі. Якщо Android запропонує вибір
    програми, обери **«Програма встановлення пакета»**. На [Android 8+](https://developer.android.com/studio/publish#install-unknown-apps) дозволь встановлення
@@ -75,8 +73,9 @@ Wi-Fi з приставкою. Play Protect заблокував звичайн�
 Home через файловий менеджер на цій Xiaomi. Встановлення через ADB перевірено
 з увімкненим захистом. [Документація Google](https://developers.google.com/android/play-protect/warning-dev-guidance)
 
-Carpe TV Home поки доступна для локального тестування. Вона встановлюється
-поруч із базовою Carpe TV і має власні налаштування.
+Якщо в [GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases)
+є файл `carpe-tv-home.apk`, завантаж його там. Ця збірка встановлюється поруч
+із базовою Carpe TV і має власні налаштування.
 
 1. Завантаж на комп’ютер [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools).
    Розпакуй архів і відкрий термінал у папці `platform-tools`. Замінюй `adb`

@@ -14,6 +14,7 @@ parser.add_argument('assets', type=Path)
 parser.add_argument('--repository', required=True)
 parser.add_argument('--tag', required=True)
 parser.add_argument('--expected-cert-sha256', required=True)
+parser.add_argument('--require-home', action='store_true')
 parser.add_argument('--build-tools-version', choices=['36.0.0'])
 args = parser.parse_args()
 expected_certificate = args.expected_cert_sha256.replace(':', '').lower()
@@ -28,20 +29,24 @@ for item in (apk, source, checksums, manifest):
     if not item.is_file() or item.stat().st_size == 0:
         parser.error(f'Missing or empty release asset: {item.name}')
 
-expected_names = {apk.name, source.name}
+home = args.assets / 'carpe-tv-home.apk'
+if args.require_home and not home.is_file():
+    parser.error('Missing Home release APK')
+release_files = [apk, source] + ([home] if home.exists() else [])
+expected_names = {item.name for item in release_files}
 recorded = {}
 for line in checksums.read_text().splitlines():
     pieces = line.split(maxsplit=1)
-    if len(pieces) != 2 or len(pieces[0]) != 64:
+    if len(pieces) != 2 or not re.fullmatch(r'[0-9a-fA-F]{64}', pieces[0]):
         parser.error('Invalid SHA256SUMS entry')
     name = pieces[1].lstrip('*')
     if name not in expected_names or name in recorded:
         parser.error(f'Unexpected or repeated checksum entry: {name}')
     recorded[name] = pieces[0].lower()
 if set(recorded) != expected_names:
-    parser.error('SHA256SUMS does not cover both release files')
+    parser.error('SHA256SUMS does not cover every release file')
 
-for item in (apk, source):
+for item in release_files:
     with item.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     if digest != recorded[item.name]:
@@ -98,5 +103,35 @@ if debuggable:
 for key, value in identity.items():
     if type(data[key]) is not type(value) or data[key] != value:
         parser.error(f'update.json {key} does not match the APK manifest')
+if home.exists():
+    signature = subprocess.run([str(tools / 'apksigner'), 'verify', '--print-certs', str(home)],
+                               capture_output=True, text=True, timeout=30)
+    certificates = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F:]+)\s*$', signature.stdout, re.MULTILINE)
+    if signature.returncode or len(certificates) != 1 or certificates[0].replace(':', '').lower() != expected_certificate:
+        parser.error('Home APK signing certificate differs from the pinned release identity')
+    home_identity, home_debuggable = read_apk_metadata(tools / 'aapt2', home)
+    expected_home = dict(identity, applicationId='agency.carpediem.tv.home')
+    if home_debuggable or home_identity != expected_home:
+        parser.error('Home APK identity/version/minSdk or debuggable flag mismatch')
+    try:
+        xml = subprocess.check_output([str(tools / 'aapt2'), 'dump', 'xmltree', str(home), '--file', 'AndroidManifest.xml'],
+                                      text=True, stderr=subprocess.PIPE, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        parser.error('Could not inspect Home APK manifest')
+    services = []
+    lines = xml.splitlines()
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith('E: service '):
+            indent = len(line) - len(line.lstrip())
+            end = index + 1
+            while end < len(lines) and (not lines[end].strip() or len(lines[end]) - len(lines[end].lstrip()) > indent):
+                end += 1
+            services.append('\n'.join(lines[index:end]))
+    matching = [block for block in services if re.search(r'android:name[^\n]*[.]XiaomiHomeKeyService', block)]
+    if len(matching) != 1 or 'android.permission.BIND_ACCESSIBILITY_SERVICE' not in matching[0] or 'android.accessibilityservice.AccessibilityService' not in matching[0] or 'android.accessibilityservice' not in matching[0]:
+        parser.error('Home APK is missing the accessibility service contract')
+    if any(value in xml for value in ('android.permission.REQUEST_INSTALL_PACKAGES', 'UpdateInstallReceiver', 'UpdateDownloadReceiver', 'UpdatesActivity')):
+        parser.error('Home APK must not expose the self-updater installer')
+    print('Home release APK verified')
 
 print(f'Pages release assets verified: {args.tag}, {data["versionName"]}')

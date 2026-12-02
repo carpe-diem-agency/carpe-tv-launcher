@@ -19,9 +19,7 @@ on your TV and select **Download APK**. If your TV has no browser, download the
 APK from the same page on your phone and transfer the file to your TV. Some
 devices need a file receiver app from Google Play.
 
-The page currently shows a preview only. The download button becomes active after
-the public release. [GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases)
-will provide the same APK as a fallback.
+The same APK is also available on [GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases).
 
 1. Open the downloaded APK on the TV. If Android asks which app to use, choose
    **Package Installer**. On [Android 8+](https://developer.android.com/studio/publish#install-unknown-apps), allow installation for
@@ -73,8 +71,9 @@ same Wi-Fi network as the stick. Play Protect blocked opening the APK with
 the Home service through a file manager on this Xiaomi. Installation through
 ADB was verified with protection enabled. [Play Protect guidance](https://developers.google.com/android/play-protect/warning-dev-guidance)
 
-Carpe TV Home is currently available for local testing. It installs alongside
-the basic Carpe TV app and stores its own settings.
+If [GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases)
+lists `carpe-tv-home.apk`, download it there. It installs alongside the basic
+Carpe TV app and stores its own settings.
 
 1. Download and extract [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools).
    Open a terminal in the `platform-tools` folder. If ADB is outside your

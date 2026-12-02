@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="uk" data-release-ready="false">
+<html lang="uk" data-release-ready="false" data-home-ready="false">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -101,6 +101,11 @@
     .secondary { color: var(--ink); font-size: clamp(17px, 1.4vw, 22px); font-weight: 600; text-decoration-thickness: 1px; text-underline-offset: 5px; }
     .preview-notice { max-width: 37ch; color: var(--muted); font-size: clamp(16px, 1.2vw, 19px); font-weight: 500; line-height: 1.4; }
     [data-release-ready="false"] .release-only, [data-release-ready="true"] .preview-only { display: none !important; }
+    [data-home-ready="false"] .home-only { display: none !important; }
+    .home-install { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--edge); }
+    .home-install h3 { margin: 0 0 8px; font-size: clamp(20px, 1.7vw, 26px); }
+    .home-install p { margin: 0 0 12px; }
+    .home-install .secondary { display: inline-block; margin: 0 18px 6px 0; }
     .steps { padding: clamp(27px, 3vw, 45px); border: 1px solid var(--edge); border-radius: 30px; background: var(--surface); box-shadow: 0 24px 80px rgba(1, 8, 18, .35); backdrop-filter: blur(24px); }
     .steps h2 { margin: 0 0 22px; font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.04em; }
     .steps ol { list-style: none; counter-reset: steps; padding: 0; margin: 0; }
@@ -278,6 +283,12 @@
         <p class="aside">Один APK; системні функції налаштовуються окремо.</p>
         <p class="aside"><strong>Кнопка Home:</strong> обери Carpe TV у системному списку домашніх екранів і перевір фізичним пультом. Деякі прошивки можуть ігнорувати цей вибір.</p>
         <p class="aside"><strong>Повернення:</strong> обери штатний лаунчер у системних налаштуваннях Home. Штатний лаунчер не видаляй.</p>
+        <div class="home-install home-only">
+          <h3>Carpe TV Home для Xiaomi</h3>
+          <p>Якщо на Xiaomi TV Stick MiTV-AFMU1 з Android TV 14 кнопка Home відкриває Google TV, встанови цю версію з комп’ютера через Wi‑Fi ADB.</p>
+          <a class="secondary" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest/download/carpe-tv-home.apk">Завантажити Carpe TV Home</a>
+          <a class="secondary" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/blob/main/docs/INSTALL.uk.md#carpe-tv-home-на-xiaomi">Інструкція для Xiaomi</a>
+        </div>
       </section>
       <section class="steps release-only" data-copy="en" hidden>
         <h2>Install in three steps</h2>
@@ -289,6 +300,12 @@
         <p class="aside">The basic launcher needs one APK. Extra system controls are optional.</p>
         <p class="aside"><strong>Home button:</strong> select Carpe TV in Android's Home app chooser and verify with the physical remote. Some firmware may ignore this choice.</p>
         <p class="aside"><strong>Switch back:</strong> select the stock launcher in Android Home settings. Keep the stock launcher installed.</p>
+        <div class="home-install home-only">
+          <h3>Carpe TV Home for Xiaomi</h3>
+          <p>If Home still opens Google TV on your Xiaomi TV Stick MiTV-AFMU1 with Android TV 14, install this version from a computer over Wi‑Fi ADB.</p>
+          <a class="secondary" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/releases/latest/download/carpe-tv-home.apk">Download Carpe TV Home</a>
+          <a class="secondary" href="https://github.com/carpe-diem-agency/carpe-tv-launcher/blob/main/docs/INSTALL.md#carpe-tv-home-on-xiaomi">Xiaomi setup guide</a>
+        </div>
       </section>
     </main>
     <section class="comparison" data-copy="uk" aria-labelledby="compare-title-uk">

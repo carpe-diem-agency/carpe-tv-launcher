@@ -84,7 +84,7 @@ jobs:
           test -z "$REQUESTED_TAG" || test "$tag" = "$REQUESTED_TAG"
           mkdir -p "$RUNNER_TEMP/pages-release"
           gh release download "$tag" --dir "$RUNNER_TEMP/pages-release" \
-            --pattern 'carpe-tv.apk' --pattern 'SHA256SUMS' \
+            --pattern 'carpe-tv.apk' --pattern 'carpe-tv-home.apk' --pattern 'SHA256SUMS' \
             --pattern 'update.json' --pattern 'spake2-java-2.2.1-with-submodule.tar.gz'
           python3 scripts/verify_pages_release.py "$RUNNER_TEMP/pages-release" \
             --repository "$GITHUB_REPOSITORY" --tag "$tag" \
@@ -105,7 +105,12 @@ jobs:
           cp docs/assets/interface-preview.mp4 site/assets/interface-preview.mp4
       - name: Enable download after stable release verification
         if: ${{ inputs.release_tag != '' || steps.stable.outputs.ready == 'true' }}
-        run: python3 scripts/prepare_pages_release.py site/index.html "$RUNNER_TEMP/pages-release/update.json"
+        run: |
+          args=(site/index.html "$RUNNER_TEMP/pages-release/update.json")
+          if [[ -f "$RUNNER_TEMP/pages-release/carpe-tv-home.apk" ]]; then
+            args+=("$RUNNER_TEMP/pages-release/carpe-tv-home.apk")
+          fi
+          python3 scripts/prepare_pages_release.py "${args[@]}"
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Upload Pages artifact

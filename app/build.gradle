@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'agency.carpediem.tv.prototype'
     compileSdk 34
-    defaultConfig { applicationId 'agency.carpediem.tv'; minSdk 26; targetSdk 34; versionCode 81; versionName '0.2.74'; testInstrumentationRunner 'agency.carpediem.tv.prototype.NavigationProbe' }
+    defaultConfig { applicationId 'agency.carpediem.tv'; minSdk 26; targetSdk 34; versionCode 82; versionName '0.2.75'; testInstrumentationRunner 'agency.carpediem.tv.prototype.NavigationProbe' }
     buildFeatures { buildConfig true; aidl true }
     defaultConfig { buildConfigField 'boolean', 'SELF_UPDATE_ENABLED', 'true' }
     defaultConfig { buildConfigField 'String', 'UPDATE_FEED_URL', '\"' + (findProperty('updateFeedUrl') ?: '').replace('\\', '\\\\').replace('"', '\\"') + '\"' }
@@ -34,6 +34,15 @@ android {
             buildConfigField 'String', 'UPDATE_FEED_URL', '"' + (findProperty('updateFeedUrl') ?: 'https://api.github.com/repos/carpe-diem-agency/carpe-tv-launcher/releases/latest').replace('\\', '\\\\').replace('"', '\\"') + '"'
             if (System.getenv('ANDROID_KEYSTORE_PATH')) signingConfig signingConfigs.release
         }
+        if (project.hasProperty('githubHome')) {
+            githubHome {
+                initWith release
+                applicationIdSuffix '.home'
+                matchingFallbacks = ['release']
+                buildConfigField 'boolean', 'SELF_UPDATE_ENABLED', 'false'
+                buildConfigField 'String', 'UPDATE_FEED_URL', '""'
+            }
+        }
         if (project.hasProperty('playHome')) {
             playHome {
                 initWith release
@@ -42,6 +51,12 @@ android {
                 buildConfigField 'boolean', 'SELF_UPDATE_ENABLED', 'false'
                 buildConfigField 'String', 'UPDATE_FEED_URL', '""'
             }
+        }
+    }
+    if (project.hasProperty('githubHome')) {
+        sourceSets.githubHome {
+            java.srcDir 'src/homeKeyPreview/java'
+            res.srcDir 'src/homeKeyPreview/res'
         }
     }
     if (project.hasProperty('playHome')) {
