@@ -3,17 +3,86 @@ package agency.carpediem.tv.prototype;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Regression: favorite tiles must enter the toolbar, never the focus-activated sidebar Settings. */
 final class HomeFocusProbe {
+    static void runFilteredHome(Instrumentation test, Bundle result) throws Exception {
+        require("agency.carpediem.tv.validation.publicpreview".equals(test.getTargetContext().getPackageName()),
+                "Disposable validation package required");
+        SharedPreferences prefs = MainActivity.preferences(test.getTargetContext());
+        Map<String, ?> saved = new HashMap<>(prefs.getAll());
+        MainActivity screen = null;
+        try {
+            require(prefs.edit().putBoolean("welcome_seen", true).putBoolean("animations", false)
+                    .putString("favorite_order", "[]").remove("last_opened_package").commit(), "Prepare Apps fixture");
+            test.setInTouchMode(false);
+            screen = (MainActivity) test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            MainActivity launcher = screen;
+            SettingsStructureProbe.main(test, () -> launcher.findViewById(R.id.nav_apps).requestFocus());
+            SettingsStructureProbe.await(test, () -> launcher.findViewById(R.id.app_name) != null
+                    && launcher.hasWindowFocus(), "Apps catalog did not load");
+            String[] lastPackage = {null};
+            SettingsStructureProbe.main(test, () -> {
+                List<View> tiles = new ArrayList<>();
+                collect(launcher.findViewById(R.id.apps_grid), tiles);
+                require(tiles.size() >= 16, "INPUT_UNVERIFIED: need an installed catalog that extends beyond the viewport");
+                View tile = tiles.get(tiles.size() - 1);
+                String target = (String) tile.getTag();
+                lastPackage[0] = target;
+                String title = ((TextView) tile.findViewById(R.id.app_name)).getText().toString();
+                EditText search = launcher.findViewById(R.id.apps_search);
+                Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+                require(prefs.edit().putString("last_opened_package", target).commit(), "Seed last opened app");
+
+                search.setText(title);
+                launcher.onNewIntent(home);
+                View matchingFocus = launcher.getCurrentFocus();
+                require(title.contentEquals(search.getText()) && matchingFocus != null && target.equals(matchingFocus.getTag()),
+                        "HOME did not keep a compatible filter and its selected tile");
+
+                require(search.requestFocus(), "Could not return to the search field");
+                // This empty filter still has a queued scroll reset when HOME clears the next query.
+                search.setText("");
+                search.setText("___carpe-home-excluded___");
+                require(launcher.findViewById(R.id.app_name) == null, "Fixture filter did not hide the target");
+                launcher.onNewIntent(home);
+                require(search.length() == 0, "HOME did not clear the filter hiding the last opened app");
+            });
+            SettingsStructureProbe.await(test, () -> {
+                ScrollView scroll = launcher.findViewById(R.id.apps_scroll);
+                View focused = launcher.getCurrentFocus();
+                if (scroll.getScrollY() <= 0 || focused == null || !lastPackage[0].equals(focused.getTag())) return false;
+                View name = focused.findViewById(R.id.app_name);
+                Rect bounds = new Rect();
+                return name != null && name.getGlobalVisibleRect(bounds)
+                        && bounds.height() == name.getHeight() && bounds.width() == name.getWidth();
+            }, "Restored target was not visible in the scrolled library");
+            result.putString("home_filter", "PASS: HOME kept a matching query and cleared an excluding query, restoring focus and scrolling to the last row");
+        } finally {
+            if (screen != null) {
+                SettingsStructureProbe.finish(test, screen);
+                SettingsStructureProbe.quiescent(test, screen);
+            }
+            SettingsStructureProbe.restore(prefs, saved);
+        }
+    }
+
     static void run(Instrumentation test,Bundle result) throws Exception {
         test.setInTouchMode(false);
         // This probe tests navigation after setup, so skip the fresh-install

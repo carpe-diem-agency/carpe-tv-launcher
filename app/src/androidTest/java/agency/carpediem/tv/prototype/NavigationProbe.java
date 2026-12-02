@@ -24,7 +24,8 @@ public final class NavigationProbe extends Instrumentation {
     @Override public Activity newActivity(ClassLoader loader, String className, Intent intent)
             throws InstantiationException, IllegalAccessException, ClassNotFoundException {
         Activity activity = super.newActivity(loader, className, intent);
-        if (args != null && "yes".equals(args.getString("launcherfont"))
+        if (args != null && ("yes".equals(args.getString("launcherfont"))
+                || "yes".equals(args.getString("launcherfontprojector")))
                 && MainActivity.class.getName().equals(className)) {
             Configuration override = new Configuration();
             override.fontScale = intent.getFloatExtra("probe_font_scale", 1f);
@@ -35,8 +36,9 @@ public final class NavigationProbe extends Instrumentation {
     }
     @Override public void onStart() {
         Bundle result = new Bundle();
-        if (args != null && "yes".equals(args.getString("launcherfont"))) {
-            try { LauncherFontProbe.run(this, result); finish(Activity.RESULT_OK, result); }
+        boolean projectorPreview = args != null && "yes".equals(args.getString("launcherfontprojector"));
+        if (projectorPreview || (args != null && "yes".equals(args.getString("launcherfont")))) {
+            try { LauncherFontProbe.run(this, result, projectorPreview, args.getString("launcherfontquery", "")); finish(Activity.RESULT_OK, result); }
             catch (Throwable error) { result.putString("failure", error.toString()); finish(Activity.RESULT_CANCELED, result); }
             return;
         }
@@ -129,6 +131,11 @@ public final class NavigationProbe extends Instrumentation {
         }
         if (args != null && "yes".equals(args.getString("updatecancel"))) {
             try { UpdateCancelProbe.run(this, result); finish(Activity.RESULT_OK, result); }
+            catch (Throwable error) { result.putString("failure", error.toString()); finish(Activity.RESULT_CANCELED, result); }
+            return;
+        }
+        if (args != null && "yes".equals(args.getString("updateresume"))) {
+            try { UpdateCancelProbe.runResume(this, result, args.getString("updatefixture")); finish(Activity.RESULT_OK, result); }
             catch (Throwable error) { result.putString("failure", error.toString()); finish(Activity.RESULT_CANCELED, result); }
             return;
         }
@@ -315,6 +322,11 @@ public final class NavigationProbe extends Instrumentation {
             catch (Throwable error) { result.putString("failure",error.toString()); finish(Activity.RESULT_CANCELED,result); }
             return;
         }
+        if (args != null && "yes".equals(args.getString("homefilter"))) {
+            try { HomeFocusProbe.runFilteredHome(this,result); finish(Activity.RESULT_OK,result); }
+            catch (Throwable error) { result.putString("failure",error.toString()); finish(Activity.RESULT_CANCELED,result); }
+            return;
+        }
         if (args != null && "yes".equals(args.getString("homefocus"))) {
             try { HomeFocusProbe.run(this,result); finish(Activity.RESULT_OK,result); }
             catch (Throwable error) { result.putString("failure",error.toString()); finish(Activity.RESULT_CANCELED,result); }
@@ -348,6 +360,16 @@ public final class NavigationProbe extends Instrumentation {
         if (args != null && "yes".equals(args.getString("homeroute"))) {
             try { HomeRouteProbe.run(this,result); finish(Activity.RESULT_OK,result); }
             catch (Throwable error) { result.putString("failure",error.toString()); finish(Activity.RESULT_CANCELED,result); }
+            return;
+        }
+        if (args != null && "yes".equals(args.getString("updateshortcut"))) {
+            try { UpdateShortcutProbe.run(this, result); finish(Activity.RESULT_OK, result); }
+            catch (Throwable error) { result.putString("failure", error.toString()); finish(Activity.RESULT_CANCELED, result); }
+            return;
+        }
+        if (args != null && "yes".equals(args.getString("homeconsent"))) {
+            try { HomeRouteProbe.runConsent(this, result); finish(Activity.RESULT_OK, result); }
+            catch (Throwable error) { result.putString("failure", error.toString()); finish(Activity.RESULT_CANCELED, result); }
             return;
         }
         if (args != null && "yes".equals(args.getString("reorder"))) {

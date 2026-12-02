@@ -133,6 +133,79 @@ class PagesReleaseTest(unittest.TestCase):
         self.stub_tool('aapt2', f'print({self.badging!r} + "application-debuggable")')
         self.assertIn('Stable release APK is debuggable', self.verify().stderr)
 
+    def home_assets(self, package='agency.carpediem.tv.home', code=1, version='1.0.0',
+                    minimum=26, certificate=CERTIFICATE, debuggable=False,
+                    service=True, installer=False):
+        home = self.assets / 'carpe-tv-home.apk'
+        home.write_bytes(b'signed Home test APK')
+        with (self.assets / 'SHA256SUMS').open('a') as checksums:
+            checksums.write(f'{hashlib.sha256(home.read_bytes()).hexdigest()}  {home.name}\n')
+        home_badging = (f"package: name='{package}' versionCode='{code}' versionName='{version}'\n"
+                        f"minSdkVersion:'{minimum}'\n" + ('application-debuggable\n' if debuggable else ''))
+        xml = ('  E: service (line=10)\n'
+               '    A: android:name="agency.carpediem.tv.prototype.XiaomiHomeKeyService"\n'
+               '    A: android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"\n'
+               '    E: intent-filter (line=12)\n'
+               '      E: action (line=13)\n'
+               '        A: android:name="android.accessibilityservice.AccessibilityService"\n'
+               '    E: meta-data (line=14)\n'
+               '      A: android:name="android.accessibilityservice"\n' if service else 'E: application\n')
+        if installer:
+            xml += 'android.permission.REQUEST_INSTALL_PACKAGES\nUpdateInstallReceiver\n'
+        self.stub_tool('aapt2',
+                       f"print({xml!r} if 'xmltree' in sys.argv else ({home_badging!r} if sys.argv[-1].endswith('carpe-tv-home.apk') else {self.badging!r}), end='')")
+        self.stub_tool('apksigner',
+                       f"print('Signer #1 certificate SHA-256 digest: ' + ({certificate!r} if sys.argv[-1].endswith('carpe-tv-home.apk') else {CERTIFICATE!r}))")
+        return home
+
+    def test_required_home_is_missing(self):
+        self.assertNotEqual(self.verify(CERTIFICATE, '--require-home').returncode, 0)
+
+    def test_matching_two_apk_release(self):
+        self.home_assets()
+        outcome = self.verify(CERTIFICATE, '--require-home')
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+
+    def test_home_present_is_verified_without_require_flag(self):
+        self.home_assets()
+        outcome = self.verify()
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+        self.assertNotEqual(self.verify('b2' * 32).returncode, 0)
+
+    def test_invalid_home_signature_is_rejected(self):
+        self.home_assets()
+        self.stub_tool('apksigner',
+                       f"sys.exit(1) if sys.argv[-1].endswith('carpe-tv-home.apk') else print('Signer #1 certificate SHA-256 digest: {CERTIFICATE}')")
+        self.assertNotEqual(self.verify(CERTIFICATE, '--require-home').returncode, 0)
+
+    def test_permission_from_another_service_does_not_authorize_home_service(self):
+        self.home_assets()
+        xml = ('  E: service (line=10)\n'
+               '    A: android:name="agency.carpediem.tv.prototype.XiaomiHomeKeyService"\n'
+               '  E: service (line=20)\n'
+               '    A: android:name="agency.example.OtherService"\n'
+               '    A: android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"\n'
+               '    A: android:name="android.accessibilityservice.AccessibilityService"\n')
+        self.stub_tool('aapt2', f"print({xml!r} if 'xmltree' in sys.argv else {self.badging.replace('agency.carpediem.tv', 'agency.carpediem.tv.home')!r} if sys.argv[-1].endswith('carpe-tv-home.apk') else {self.badging!r}, end='')")
+        self.assertNotEqual(self.verify(CERTIFICATE, '--require-home').returncode, 0)
+
+    def test_tampered_home_is_rejected(self):
+        home = self.home_assets()
+        home.write_bytes(b'tampered Home APK')
+        self.assertNotEqual(self.verify(CERTIFICATE, '--require-home').returncode, 0)
+
+    def test_home_metadata_and_signer_are_independently_gated(self):
+        for arguments in ({'package': 'agency.example.home'}, {'code': 2}, {'version': '1.0.1'},
+                          {'minimum': 27}, {'certificate': 'b2' * 32}, {'debuggable': True},
+                          {'service': False}, {'installer': True}):
+            with self.subTest(arguments=arguments):
+                self.home_assets(**arguments)
+                # Repeated setup must not leave duplicate checksum entries as the reason for rejection.
+                names = (self.apk, self.source, self.assets / 'carpe-tv-home.apk')
+                (self.assets / 'SHA256SUMS').write_text(''.join(
+                    f'{hashlib.sha256(item.read_bytes()).hexdigest()}  {item.name}\n' for item in names))
+                self.assertNotEqual(self.verify(CERTIFICATE, '--require-home').returncode, 0)
+
     def test_page_stays_preview_until_explicitly_enabled(self):
         source = PAGE_SOURCE.read_text()
         self.assertIn('data-release-ready="false"', source)
@@ -149,7 +222,8 @@ class PagesReleaseTest(unittest.TestCase):
         self.assertEqual(enabled.count(f'href="{release}"'), 4)
         self.assertEqual(enabled.count(f'<span class="download-version" data-release-version>{TAG}</span>'), 2)
         self.assertIn(f'"downloadUrl":"{self.data["apkUrl"]}"', enabled)
-        self.assertNotIn('/releases/latest', enabled)
+        self.assertNotIn('/releases/latest/download/carpe-tv.apk', enabled)
+        self.assertIn('data-home-ready="false"', enabled)
         self.assertNotEqual(subprocess.run([sys.executable, str(PAGE_SCRIPT), str(page), str(self.manifest)],
                                            capture_output=True).returncode, 0)
 

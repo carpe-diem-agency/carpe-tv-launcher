@@ -2,8 +2,9 @@ plugins { id 'com.android.application' }
 android {
     namespace 'agency.carpediem.tv.prototype'
     compileSdk 34
-    defaultConfig { applicationId 'agency.carpediem.tv'; minSdk 26; targetSdk 34; versionCode 81; versionName '0.2.74'; testInstrumentationRunner 'agency.carpediem.tv.prototype.NavigationProbe' }
+    defaultConfig { applicationId 'agency.carpediem.tv'; minSdk 26; targetSdk 34; versionCode 82; versionName '0.2.75'; testInstrumentationRunner 'agency.carpediem.tv.prototype.NavigationProbe' }
     buildFeatures { buildConfig true; aidl true }
+    defaultConfig { buildConfigField 'boolean', 'SELF_UPDATE_ENABLED', 'true' }
     defaultConfig { buildConfigField 'String', 'UPDATE_FEED_URL', '\"' + (findProperty('updateFeedUrl') ?: '').replace('\\', '\\\\').replace('"', '\\"') + '\"' }
     signingConfigs {
         release {
@@ -19,12 +20,49 @@ android {
         debug {
             if (project.hasProperty('isolatedPreview')) applicationIdSuffix '.publicpreview'
         }
+        if (project.hasProperty('physicalHomePreview')) {
+            homeKeyPreview {
+                initWith debug
+                applicationIdSuffix '.homekeypreview'
+                matchingFallbacks = ['debug']
+            }
+        }
         release {
             if (project.hasProperty('isolatedPreview')) applicationIdSuffix '.publicpreview'
             // Draft releases stay hidden from the public updater. Once a stable
             // release is published, GitHub's latest endpoint exposes update.json.
             buildConfigField 'String', 'UPDATE_FEED_URL', '"' + (findProperty('updateFeedUrl') ?: 'https://api.github.com/repos/carpe-diem-agency/carpe-tv-launcher/releases/latest').replace('\\', '\\\\').replace('"', '\\"') + '"'
             if (System.getenv('ANDROID_KEYSTORE_PATH')) signingConfig signingConfigs.release
+        }
+        if (project.hasProperty('githubHome')) {
+            githubHome {
+                initWith release
+                applicationIdSuffix '.home'
+                matchingFallbacks = ['release']
+                buildConfigField 'boolean', 'SELF_UPDATE_ENABLED', 'false'
+                buildConfigField 'String', 'UPDATE_FEED_URL', '""'
+            }
+        }
+        if (project.hasProperty('playHome')) {
+            playHome {
+                initWith release
+                applicationIdSuffix '.playhome'
+                matchingFallbacks = ['release']
+                buildConfigField 'boolean', 'SELF_UPDATE_ENABLED', 'false'
+                buildConfigField 'String', 'UPDATE_FEED_URL', '""'
+            }
+        }
+    }
+    if (project.hasProperty('githubHome')) {
+        sourceSets.githubHome {
+            java.srcDir 'src/homeKeyPreview/java'
+            res.srcDir 'src/homeKeyPreview/res'
+        }
+    }
+    if (project.hasProperty('playHome')) {
+        sourceSets.playHome {
+            java.srcDir 'src/homeKeyPreview/java'
+            res.srcDir 'src/homeKeyPreview/res'
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

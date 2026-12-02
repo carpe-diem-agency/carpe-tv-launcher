@@ -75,7 +75,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          ./gradlew --no-daemon assembleRelease lintRelease \
+          ./gradlew --no-daemon -PgithubHome assembleRelease lintRelease assembleGithubHome lintGithubHome \
             -Pspake2Aar="$RUNNER_TEMP/spake2-source/spake2-java-2.2.1/android/build/outputs/aar/android-release.aar"
       - name: Verify and create draft
         env:
@@ -89,22 +89,30 @@ jobs:
           feed = 'UPDATE_FEED_URL = "https://api.github.com/repos/carpe-diem-agency/carpe-tv-launcher/releases/latest";'
           if feed not in generated:
               raise SystemExit('Release APK is missing the public update feed')
+          home = Path('app/build/generated/source/buildConfig/githubHome/agency/carpediem/tv/prototype/BuildConfig.java').read_text()
+          if 'SELF_UPDATE_ENABLED = false;' not in home or 'UPDATE_FEED_URL = "";' not in home:
+              raise SystemExit('Home APK must disable the self-updater and update feed')
           PYCODE
           python3 scripts/check_release_apk.py app/build/outputs/apk/release/app-release.apk
           python3 scripts/verify_spake2_relink.py "$RUNNER_TEMP/spake2-source/spake2-java-2.2.1/android/build/outputs/aar/android-release.aar" app/build/outputs/apk/release/app-release.apk
+          python3 scripts/check_release_apk.py app/build/outputs/apk/githubHome/app-githubHome.apk
+          python3 scripts/verify_spake2_relink.py "$RUNNER_TEMP/spake2-source/spake2-java-2.2.1/android/build/outputs/aar/android-release.aar" app/build/outputs/apk/githubHome/app-githubHome.apk
           APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APK_SIGNER"
           "$APK_SIGNER" verify --verbose app/build/outputs/apk/release/app-release.apk
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/carpe-tv.apk
+          cp app/build/outputs/apk/githubHome/app-githubHome.apk dist/carpe-tv-home.apk
           cp compliance/source/spake2-java-2.2.1-with-submodule.tar.gz dist/
           (cd compliance/source && sha256sum -c SHA256SUMS)
-          (cd dist && sha256sum carpe-tv.apk spake2-java-2.2.1-with-submodule.tar.gz > SHA256SUMS)
+          (cd dist && sha256sum carpe-tv.apk carpe-tv-home.apk spake2-java-2.2.1-with-submodule.tar.gz > SHA256SUMS)
           python3 scripts/make_update_manifest.py dist/carpe-tv.apk --expected-application-id agency.carpediem.tv --apk-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/carpe-tv.apk" --output dist/update.json
-          python3 scripts/verify_pages_release.py dist --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" \
+          python3 scripts/verify_pages_release.py dist --require-home --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" \
             --expected-cert-sha256 "$RELEASE_CERT_SHA256"
           bash scripts/check_release_tag.sh origin "$RELEASE_TAG" "$GITHUB_SHA"
-          gh release create "$RELEASE_TAG" dist/carpe-tv.apk dist/SHA256SUMS dist/update.json dist/spake2-java-2.2.1-with-submodule.tar.gz --draft --prerelease --target "$GITHUB_SHA" --title "Carpe TV $RELEASE_TAG" --notes-file CHANGELOG.md
+          notes="docs/RELEASE_NOTES_${RELEASE_TAG#v}.md"
+          [[ -f "$notes" ]] || notes=CHANGELOG.md
+          gh release create "$RELEASE_TAG" dist/carpe-tv.apk dist/carpe-tv-home.apk dist/SHA256SUMS dist/update.json dist/spake2-java-2.2.1-with-submodule.tar.gz --draft --prerelease --target "$GITHUB_SHA" --title "Carpe TV $RELEASE_TAG" --notes-file "$notes"
       - name: Remove temporary signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"

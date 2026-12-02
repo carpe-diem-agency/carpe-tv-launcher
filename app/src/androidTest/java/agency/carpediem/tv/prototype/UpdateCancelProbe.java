@@ -4,14 +4,23 @@ import android.app.DownloadManager;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.database.Cursor;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.View;
+import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -82,8 +91,9 @@ final class UpdateCancelProbe {
                 UpdateManager.recoverNow(scoped);
                 require("idle".equals(UpdateManager.state(scoped)),"Interrupted preparation did not recover to idle");
             }
-            result.putString("updatecancel","PASS: stale success/error, retry token, old receiver expected-ID seam, interrupted preparation recovery");
-            result.putString("updatecancelScope","Owned real completed DM rows; synthetic verification; no APK authenticity, HTTP, broadcast delivery or installation claim");
+            verifyPausedUi(t, base, prefs, dm, external, result, false, null);
+            result.putString("updatecancel","PASS: paused-download UI, stale success/error, retry token, old receiver expected-ID seam, interrupted preparation recovery");
+            result.putString("updatecancelScope","Owned real DM rows, loopback HTTP and synthetic APK verification; no public network, broadcast delivery or installation claim");
         } catch(Throwable e){failure=e;}
         finally {
             for(CountDownLatch gate:gates)gate.countDown();
@@ -99,6 +109,135 @@ final class UpdateCancelProbe {
         }
         if(failure instanceof Exception)throw (Exception)failure;
         if(failure instanceof Error)throw (Error)failure;
+    }
+    static void runResume(Instrumentation test, Bundle result, String fixtureHash) throws Exception {
+        Context context = test.getTargetContext();
+        require("agency.carpediem.tv.validation.publicpreview".equals(context.getPackageName()), "Isolated validation package required");
+        UpdateManager.WORKER.submit(() -> {}).get(15, TimeUnit.SECONDS);
+        SharedPreferences prefs = UpdateManager.prefs(context);
+        require(prefs.getLong("downloadId", -1) < 0 && !UpdateManager.busy(context), "INPUT_UNVERIFIED: existing update operation");
+        File external = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        require(external != null, "INPUT_UNVERIFIED: external fixture unavailable");
+        Map<String, ?> saved = prefs.getAll();
+        try {
+            verifyPausedUi(test, context, prefs, context.getSystemService(DownloadManager.class), external, result, true, fixtureHash);
+        } finally {
+            UpdateManager.WORKER.submit(() -> {}).get(15, TimeUnit.SECONDS);
+            SettingsStructureProbe.restore(prefs, saved);
+        }
+    }
+
+    private static void verifyPausedUi(Instrumentation test, Context context, SharedPreferences prefs,
+                                       DownloadManager manager, File external, Bundle result, boolean resume,
+                                       String fixtureHash) throws Exception {
+        String operation = UUID.randomUUID().toString();
+        File target = new File(external, "carpe-update-" + operation + ".apk");
+        byte[] body = new byte[OwnedDownloadFixture.BYTES];
+        JSONObject metadata = new JSONObject();
+        if (fixtureHash != null) {
+            File fixture = new File(context.getFilesDir(), "update-resume-fixture.apk");
+            require(fixture.isFile() && fixture.length() > 0 && fixture.length() <= 65_536, "Staged APK fixture has invalid size");
+            body = Files.readAllBytes(fixture.toPath());
+            require(fixtureHash.equals(sha256(body)), "Staged APK fixture hash mismatch");
+            PackageInfo candidate = context.getPackageManager().getPackageArchiveInfo(fixture.getPath(), 0);
+            require(candidate != null && context.getPackageName().equals(candidate.packageName), "Staged APK fixture identity mismatch");
+            metadata.put("versionName", candidate.versionName).put("versionCode", candidate.versionCode);
+        }
+        metadata.put("byteSize", body.length);
+        if (resume) metadata.put("sha256", sha256(body));
+        try (OwnedDownloadFixture transport = new OwnedDownloadFixture(context, external)) {
+            long id = resume ? transport.retryOnceAt(target, operation, body) : transport.retryingRedirectAt(target, operation);
+            long deadline = SystemClock.uptimeMillis() + 15_000;
+            boolean waiting = false;
+            while (!waiting && SystemClock.uptimeMillis() < deadline) {
+                try (Cursor row = manager.query(new DownloadManager.Query().setFilterById(id))) {
+                    if (row != null && row.moveToFirst()) {
+                        waiting = row.getInt(row.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_PAUSED
+                                && row.getInt(row.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)) == DownloadManager.PAUSED_WAITING_TO_RETRY;
+                    }
+                }
+                if (!waiting) SystemClock.sleep(100);
+            }
+            require(waiting && transport.retryEndpointHit(), "INPUT_UNVERIFIED: loopback 503 did not pause the owned download");
+            require(prefs.edit().putLong("downloadId", id).putLong("downloaded", 0)
+                    .putString("downloadOperation", operation).putString("downloadFile", target.getName())
+                    .putString("metadata", metadata.toString())
+                    .putString("state", "downloading").putString("messageKey", "update_downloading")
+                    .putString("messageSuffix", "").putInt("operationPid", android.os.Process.myPid()).commit(),
+                    "Paused download fixture commit failed");
+
+            test.setInTouchMode(false);
+            UpdatesActivity screen = (UpdatesActivity) test.startActivitySync(new Intent(context, UpdatesActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            try {
+                View back = screen.findViewById(R.id.update_back);
+                View cancel = screen.findViewById(R.id.update_cancel);
+                View download = screen.findViewById(R.id.update_download);
+                TextView status = screen.findViewById(R.id.update_status);
+                SettingsStructureProbe.await(test, () -> screen.hasWindowFocus() && cancel.isShown() && cancel.isEnabled()
+                        && screen.getText(R.string.update_waiting_retry).toString().contentEquals(status.getText()),
+                        "Paused row did not show the retry message and Cancel");
+                require("downloading".equals(UpdateManager.state(context)) && prefs.getLong("downloadId", -1) == id,
+                        "Paused status replaced the tracked download");
+                SettingsStructureProbe.main(test, () -> require(back.requestFocus(), "Back did not take focus"));
+                test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+                SettingsStructureProbe.await(test, () -> screen.getCurrentFocus() == cancel, "Down did not reach Cancel");
+                if (resume) {
+                    long pausedAt = SystemClock.uptimeMillis();
+                    require(transport.awaitRetry(), "INPUT_UNVERIFIED: DownloadManager did not retry within the window");
+                    result.putLong("updateresume_wait_ms", SystemClock.uptimeMillis() - pausedAt);
+                    SettingsStructureProbe.await(test, () -> cancel.isShown()
+                            && screen.getText(R.string.update_downloading).toString().contentEquals(status.getText()),
+                            "Retry did not restore the active download status");
+                    require(prefs.getLong("downloadId", -1) == id && operation.equals(prefs.getString("downloadOperation", null)),
+                            "Retry replaced the tracked download");
+                    transport.sendRetryBody();
+                    if (fixtureHash != null) {
+                        View install = screen.findViewById(R.id.update_install);
+                        SettingsStructureProbe.await(test, () -> "ready".equals(UpdateManager.state(context))
+                                && install.isShown() && install.isEnabled() && screen.getCurrentFocus() == install
+                                && screen.getText(R.string.update_ready).toString().contentEquals(status.getText()),
+                                "Retried APK did not become ready and focus its action");
+                        require(prefs.getLong("downloadId", -1) == id && exists(manager, id)
+                                && target.isFile() && fixtureHash.equals(sha256(Files.readAllBytes(target.toPath()))),
+                                "Ready did not preserve the verified download");
+                        test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+                        SettingsStructureProbe.await(test, screen::isDestroyed, "Back did not close the ready screen");
+                        UpdateManager.cancel(context);
+                        require(!exists(manager, id) && !target.exists(), "Ready fixture cleanup failed");
+                        result.putString("updateresume_ready", "PASS: the same download retried, verified APK and focused the install action");
+                        result.putString("updateresume", "PASS: automatic retry reached ready");
+                        return;
+                    }
+                    SettingsStructureProbe.await(test, () -> screen.getText(R.string.update_apk_wrong_app).toString().contentEquals(status.getText()),
+                            "Retried response did not reach APK verification");
+                    require(!exists(manager, id) && !target.exists(), "Verification left the owned row or file");
+                    result.putString("updateresume", "PASS: the same download retried, restored active status and reached APK verification");
+                    return;
+                }
+                test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+                SettingsStructureProbe.await(test, () -> "available".equals(UpdateManager.state(context))
+                        && screen.getCurrentFocus() == download && !cancel.isShown(),
+                        "Cancel did not restore the Download action and focus");
+                require(!exists(manager, id) && !target.exists(), "Cancel left the owned paused row or file");
+            } finally {
+                if (!screen.isDestroyed()) {
+                    SettingsStructureProbe.main(test, screen::finish);
+                    SettingsStructureProbe.await(test, screen::isDestroyed, "Updates screen did not finish");
+                }
+                UpdateManager.WORKER.submit(() -> {}).get(15, TimeUnit.SECONDS);
+            }
+        } finally {
+            require(!target.exists() || target.delete(), "Owned paused download target cleanup failed");
+        }
+        result.putString("updatecancel_paused", "PASS: real loopback 503 pause, retry status, D-pad Cancel and restored Download focus");
+    }
+    private static String sha256(byte[] body) throws Exception {
+        StringBuilder result = new StringBuilder();
+        for (byte value : MessageDigest.getInstance("SHA-256").digest(body)) {
+            result.append(String.format(Locale.ROOT, "%02x", value & 255));
+        }
+        return result.toString();
     }
     private static String seed(SharedPreferences p,long id)throws Exception {
         String identity=UUID.randomUUID().toString();

@@ -19,8 +19,7 @@ on your TV and select **Download APK**. If your TV has no browser, download the
 APK from the same page on your phone and transfer the file to your TV. Some
 devices need a file receiver app from Google Play.
 
-The same APK and its checksum are available on
-[GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases).
+The same APK is also available on [GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases).
 
 1. Open the downloaded APK on the TV. If Android asks which app to use, choose
    **Package Installer**. On [Android 8+](https://developer.android.com/studio/publish#install-unknown-apps), allow installation for
@@ -32,6 +31,9 @@ The same APK and its checksum are available on
 The basic launcher needs **one APK**. Shizuku, ADB, root and a computer are not
 required for the first launch. Check the filename, version and SHA-256 on the
 release page; an APK signed with a different key cannot update Carpe TV.
+
+On the tested Xiaomi where pressing Home still opens Google TV after selecting
+Carpe TV, see [Carpe TV Home on Xiaomi](#carpe-tv-home-on-xiaomi).
 
 If this device already has a personal test build, it uses a different package ID.
 The public APK installs **as a separate app**: test it first, then select it as
@@ -61,6 +63,46 @@ Some firmware ignores the standard Home choice. The public APK does not include
 an Accessibility service that intercepts Google TV. If Home does not work, keep
 the stock launcher enabled until a device-specific rollback path is verified.
 
+### Carpe TV Home on Xiaomi
+
+This method was tested on the Xiaomi TV Stick **MiTV-AFMU1 with Android TV 14**.
+Installation requires a signed **Carpe TV Home** APK and a computer on the
+same Wi-Fi network as the stick. Play Protect blocked opening the APK with
+the Home service through a file manager on this Xiaomi. Installation through
+ADB was verified with protection enabled. [Play Protect guidance](https://developers.google.com/android/play-protect/warning-dev-guidance)
+
+If [GitHub Releases](https://github.com/carpe-diem-agency/carpe-tv-launcher/releases)
+lists `carpe-tv-home.apk`, download it there. It installs alongside the basic
+Carpe TV app and stores its own settings.
+
+1. Download and extract [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools).
+   Open a terminal in the `platform-tools` folder. If ADB is outside your
+   PATH, use `./adb` on macOS/Linux or `.\adb.exe` in PowerShell.
+2. On the TV, open **Developer options → Wireless debugging → Pair device
+   with pairing code**. Run the first command with the address and port in
+   the pairing window. Enter the six-digit code at the terminal prompt.
+3. Return to the main **Wireless debugging** screen. Use its address and port
+   in the second and third commands. Replace the APK path in the third command.
+
+```text
+adb pair PAIR_IP:PAIR_PORT
+adb connect TV_IP:TV_PORT
+adb -s TV_IP:TV_PORT install -r "path/to/carpe-tv-home.apk"
+```
+
+4. After `Success`, open **Carpe TV Home** from the app list. Select **Home
+   button on Xiaomi** on the welcome screen, read the disclosure and, if you
+   agree, enable **Carpe TV Home button** under **Accessibility → Services**.
+5. Return to Carpe TV Home, select **Set as Home app**, and pick **Carpe TV
+   Home** in the Android chooser. If Google TV appears, press Home on the
+   remote. Check the button from YouTube. A short press opens Carpe TV Home.
+   Holding Home opens the Android quick settings panel.
+
+Daily use of the Home button works without the computer. APK updates require
+the same signing certificate. If Android reports a signing mismatch, keep
+the installed app and get a compatible APK. To revert, disable the service
+under **Accessibility → Services** and choose the previous Home app.
+
 ## 3. Connect Shizuku optional
 
 Shizuku is a separate app providing authorized ADB-level actions without root.
@@ -83,10 +125,11 @@ Phone pairing and remote-button restart were tested on Xiaomi `MiTV-AFMU1`;
 other firmware needs separate testing. The temporary local page uses HTTP,
 so pair only on a trusted network.
 
-Revoke access in Shizuku at any time. Without root, re-enable Wireless debugging if
-needed and press **2. Start Shizuku** after reboot;
-our Stick retained the Carpe TV authorization. Without a running Shizuku server,
-state remains visible but system mutations are blocked. Disabled analytics stays disabled.
+After pairing, you can turn on **Start Shizuku on opening Carpe TV**. If Wireless
+debugging remains on after a reboot, Carpe TV attempts to start Shizuku when you
+open the launcher. **2. Start Shizuku** remains available in the setup screen.
+You can revoke access in Shizuku. Carpe TV can still show package state while
+Shizuku is off, and existing system changes are preserved.
 
 ## 4. Disable Xiaomi analytics
 
